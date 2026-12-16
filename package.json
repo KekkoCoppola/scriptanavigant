@@ -1,0 +1,25 @@
+{
+  "name": "scriptanavigant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ScriptaNavigant: messaggi in bottiglia per le bomboniere di laurea. Solo strumenti di sviluppo: il sito in docs/ non richiede compilazione.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "impacchetta": "node strumenti/impacchetta-firebase.mjs",
+    "test": "npm run test:stato && npm run test:regole",
+    "test:stato": "node --test test/stato.test.mjs",
+    "test:regole": "firebase emulators:exec --only firestore --project demo-scriptanavigant \"node --test test/regole.test.mjs\"",
+    "emulatore": "firebase emulators:start --only firestore --project demo-scriptanavigant"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "esbuild": "0.28.2",
+    "firebase": "13.5.1",
+    "firebase-admin": "14.7.0",
+    "firebase-tools": "15.40.0"
+  }
+}

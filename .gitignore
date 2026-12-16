@@ -1,0 +1,27 @@
+# Dipendenze di sviluppo
+node_modules/
+
+# Log e cache di Firebase CLI ed emulatore
+*.log
+.firebase/
+firebase-debug.*
+firestore-debug.*
+ui-debug.*
+
+# Segreti: non devono MAI finire nel repo (stanno in ~/.scriptanavigant/)
+*adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+.scriptanavigant/
+codici*.csv
+backup/
+*.pem
+*.key
+.env
+.env.*
+
+# Sistema operativo ed editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

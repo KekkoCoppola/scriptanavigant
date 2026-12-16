@@ -1,0 +1,60 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Vera quando la bottiglia ha raggiunto la spiaggia (orologio del server).
+    function arrivata(b) {
+      return b.viaggio > 0
+        && request.time >= b.partenza + duration.value(b.durataSecondi, 's');
+    }
+
+    match /bottiglie/{codice} {
+      // Chi conosce il codice vede lo stato del viaggio, mai il testo.
+      allow get: if true;
+
+      // Nessuno può elencare, creare o cancellare bottiglie dal sito.
+      allow list, create, delete: if false;
+
+      // Unica modifica possibile: un nuovo lancio.
+      allow update: if lancioValido(resource.data, request.resource.data);
+
+      function lancioValido(prima, dopo) {
+        return (prima.viaggio == 0 || arrivata(prima))
+          && dopo.diff(prima).affectedKeys().hasOnly(['viaggio', 'partenza'])
+          && dopo.viaggio == prima.viaggio + 1
+          && dopo.partenza == request.time
+          && existsAfter(/databases/$(database)/documents/bottiglie/$(codice)/messaggi/$(string(dopo.viaggio)));
+      }
+
+      match /messaggi/{numero} {
+        function bottiglia() {
+          return get(/databases/$(database)/documents/bottiglie/$(codice)).data;
+        }
+        function bottigliaDopo() {
+          return getAfter(/databases/$(database)/documents/bottiglie/$(codice)).data;
+        }
+
+        // Testo leggibile solo a viaggio concluso. Viaggi precedenti sempre leggibili.
+        allow get: if int(numero) < bottiglia().viaggio
+          || (int(numero) == bottiglia().viaggio && arrivata(bottiglia()));
+
+        // Messaggio creato solo nella stessa scrittura atomica del lancio.
+        allow create: if numero == string(bottigliaDopo().viaggio)
+          && bottigliaDopo().viaggio == bottiglia().viaggio + 1
+          && request.resource.data.keys().hasOnly(['testo', 'creato'])
+          && request.resource.data.testo is string
+          && request.resource.data.testo.size() > 0
+          && request.resource.data.testo.size() <= 2000
+          && request.resource.data.creato == request.time;
+
+        allow list, update, delete: if false;
+      }
+    }
+
+    // Tutto il resto è chiuso. Nessuna regola contiene date di scadenza.
+    match /{altro=**} {
+      allow read, write: if false;
+    }
+  }
+}
