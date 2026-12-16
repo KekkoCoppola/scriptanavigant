@@ -5,6 +5,9 @@
 import * as THREE from '../../vendor/three.js';
 
 export const STRATO_BOTTIGLIA = 1;
+/** Raggio e lunghezza della pergamena arrotolata: passa dal collo (raggio interno ~1,45 cm). */
+export const RAGGIO_PERGAMENA = 0.0125;
+export const LUNGHEZZA_PERGAMENA = 0.15;
 
 // Profilo [raggio, altezza] in metri: una bottiglia da circa 30 cm.
 const PROFILO = [
@@ -12,6 +15,11 @@ const PROFILO = [
   [0.037, 0.207], [0.024, 0.228], [0.0155, 0.245], [0.0145, 0.262], [0.0145, 0.29],
   [0.0172, 0.292], [0.0172, 0.302], [0.0138, 0.305],
 ];
+
+// In mano: dove sta la bottiglia davanti alla camera (coordinate camera, metri) e come è girata.
+const MANO_POS = new THREE.Vector3(0.0, -0.15, -0.55);
+const MANO_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, 0.5, -0.1));
+const PERGAMENA_POS = new THREE.Vector3(0.004, 0.1, 0.002);
 
 const VERTICE = /* glsl */ `
 varying vec3 vN;
@@ -128,23 +136,21 @@ export function creaBottiglia() {
   // pergamena arrotolata con lo spago
   const pergamena = new THREE.Group();
   const rotolo = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.02, 0.02, 0.15, 16),
+    new THREE.CylinderGeometry(RAGGIO_PERGAMENA, RAGGIO_PERGAMENA, LUNGHEZZA_PERGAMENA, 16),
     new THREE.MeshLambertMaterial({ color: '#efdfb8' }),
   );
   const bordoCarta = new THREE.Mesh(
-    new THREE.TorusGeometry(0.02, 0.0015, 4, 20),
+    new THREE.TorusGeometry(RAGGIO_PERGAMENA, 0.0012, 4, 20),
     new THREE.MeshLambertMaterial({ color: '#d9c393' }),
   );
   bordoCarta.rotation.x = Math.PI / 2;
-  bordoCarta.position.y = 0.074;
+  bordoCarta.position.y = LUNGHEZZA_PERGAMENA / 2 - 0.001;
   const spago = new THREE.Mesh(
-    new THREE.TorusGeometry(0.0205, 0.0028, 5, 20),
+    new THREE.TorusGeometry(RAGGIO_PERGAMENA + 0.0005, 0.002, 5, 20),
     new THREE.MeshLambertMaterial({ color: '#a8352c' }),
   );
   spago.rotation.x = Math.PI / 2;
   pergamena.add(rotolo, bordoCarta, spago);
-  pergamena.position.set(0.004, 0.1, 0.002);
-  pergamena.rotation.z = 0.05;
   corpo.add(pergamena);
 
   // tappo di sughero
@@ -195,11 +201,54 @@ export function creaBottiglia() {
   const sole = new THREE.Vector3();
   let luccica = false;
 
+  // presa: peso 0 = nella sabbia, 1 = in mano davanti alla camera; giu 1 = mano abbassata, fuori vista
+  const mano = { peso: 0, giu: 0 };
+  let inPresa = false;
+  const posaSabbia = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  const pA = new THREE.Vector3();
+  const pB = new THREE.Vector3();
+  const qA = new THREE.Quaternion();
+  const qB = new THREE.Quaternion();
+  const qG = new THREE.Quaternion();
+
+  function rimettiPergamena() {
+    corpo.add(pergamena);
+    pergamena.position.copy(PERGAMENA_POS);
+    pergamena.rotation.set(0, 0, 0.05);
+    pergamena.scale.set(1, 1, 1);
+    pergamena.visible = true;
+    strato(pergamena, STRATO_BOTTIGLIA);
+  }
+  rimettiPergamena();
+
+  function aggiornaPresa(camera) {
+    if (!inPresa && mano.peso <= 0) return;
+    inPresa = mano.peso > 0;
+    const e = mano.peso * mano.peso * (3 - 2 * mano.peso);
+    gruppo.updateMatrixWorld();
+    gruppo.getWorldQuaternion(qG);
+    pA.copy(posaSabbia.pos).applyMatrix4(gruppo.matrixWorld);
+    qA.copy(qG).multiply(posaSabbia.quat);
+    pB.copy(MANO_POS);
+    pB.y -= mano.giu * 0.5;
+    pB.applyMatrix4(camera.matrixWorld);
+    qB.copy(camera.quaternion).multiply(MANO_QUAT);
+    pA.lerp(pB, e);
+    pA.y += Math.sin(Math.PI * e) * 0.12; // la bottiglia sale ad arco
+    qA.slerp(qB, e);
+    corpo.position.copy(gruppo.worldToLocal(pA));
+    corpo.quaternion.copy(qG.invert().multiply(qA));
+  }
+
   function inSabbia(attivo, profondita = 0.09) {
     cumulo.visible = attivo;
     ombra.visible = attivo;
     corpo.position.set(0, attivo ? -profondita : 0, 0);
     corpo.rotation.set(attivo ? -0.1 : 0, 0, attivo ? 0.3 : 0);
+  }
+  function ricordaPosa() {
+    posaSabbia.pos.copy(corpo.position);
+    posaSabbia.quat.copy(corpo.quaternion);
   }
 
   function tappa(attivo) {
@@ -239,7 +288,15 @@ export function creaBottiglia() {
         tappa(true);
         uniforms.uSporco.value = 0;
       }
+      ricordaPosa();
+      mano.peso = 0;
+      mano.giu = 0;
+      inPresa = true; // il prossimo aggiorna rimette il corpo nella posa appena scelta
     },
+    /** Presa della bottiglia: impostare mano.peso (0–1) e mano.giu (0–1); il resto lo fa aggiorna. */
+    mano,
+    /** Rimette la pergamena arrotolata dentro la bottiglia, dopo che una scena l'ha spostata. */
+    rimettiPergamena,
     luccichio(attivo) {
       luccica = attivo;
       luccichio.visible = attivo;
@@ -252,6 +309,7 @@ export function creaBottiglia() {
       uniforms.uSoleColore.value.set(luce.sole);
     },
     aggiorna(t, camera, soleDir) {
+      aggiornaPresa(camera);
       uniforms.uSoleV.value.copy(sole.copy(soleDir).transformDirection(camera.matrixWorldInverse));
       if (luccica) {
         // un lampo ogni 2,4 s, sempre rivolto alla camera

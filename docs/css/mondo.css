@@ -134,3 +134,83 @@
 @media (orientation: landscape) {
   .invito { align-self: flex-end; margin-right: 4vw; }
 }
+
+/* --- Pergamena ------------------------------------------------------------------------------------ */
+
+/* Superficie per trascinare la pergamena: copre tutto, sotto ai pulsanti */
+.superficie {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+.superficie[hidden] { display: none; }
+.con-mondo main#scena.su-mondo > .invito { position: relative; z-index: 1; }
+.invito .secondario {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+/* Il foglio: la stessa carta del rotolo 3D (immagine impostata dallo script) */
+.foglio {
+  --testo: #3a2a17;
+  --accento: #7a4a1c;
+  --tenue: #6d5a40;
+  --errore: #9b1c1c;
+  position: absolute;
+  top: calc(3.75rem + env(safe-area-inset-top));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  width: min(100% - 2rem, 34rem);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 1.4rem 1.25rem 1rem;
+  overflow-y: auto;
+  color: var(--testo);
+  background-color: #f2e3bd;
+  background-size: 100% 100%;
+  border-radius: 3px;
+  box-shadow: 0 14px 40px rgba(40, 24, 8, 0.35);
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
+}
+.foglio.visibile {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+.foglio label { font-weight: 600; letter-spacing: 0.02em; }
+.foglio textarea {
+  flex: 1 1 auto;
+  min-height: 5.5rem;
+  padding: 0.2rem 0.1rem;
+  font-family: "Segoe Print", "Bradley Hand", "Snell Roundhand", cursive;
+  font-size: 1.1rem;
+  line-height: 1.75rem;
+  color: #2c1d0c;
+  background: transparent;
+  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), rgba(122, 74, 28, 0.22) calc(1.75rem - 1px) 1.75rem);
+  background-attachment: local;
+  background-position: 0 0.2rem;
+  border: none;
+  border-radius: 0;
+  resize: none;
+  box-shadow: none;
+}
+.foglio textarea:focus { outline: none; }
+.foglio textarea:focus-visible { background-color: rgba(255, 252, 240, 0.28); }
+.foglio .contatore { margin: 0.4rem 0 0; }
+.foglio .errore:empty { display: none; }
+.foglio button[type="submit"] { align-self: flex-start; margin-top: 0.5rem; }
+.foglio .nota { margin: 0.75rem 0 0; }
+.stato-pergamena {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58%;
+  margin: 0;
+  text-align: center;
+}

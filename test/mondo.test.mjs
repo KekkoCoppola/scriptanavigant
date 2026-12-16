@@ -14,6 +14,9 @@ import { glslOnde, glslNormaleOnde } from '../docs/js/mondo/onde.js';
 import {
   PENDENZA, FONDO, distanzaRiva, xPerDistanza, altezzaSabbia, glslRiva,
 } from '../docs/js/mondo/riva.js';
+import { flussoPergamena } from '../docs/js/mondo/flussi.js';
+import { piegaRotolo, rettangoloInCamera } from '../docs/js/mondo/carta.js';
+import { eTocco } from '../docs/js/mondo/gesti.js';
 
 // Traduce un'espressione GLSL semplice (solo sin, p.x, p.y, uniform scalari) in una funzione JS.
 function daGlsl(espressione, nomi) {
@@ -186,4 +189,98 @@ test('glslNormaleOnde usa le derivate esatte di altezzaOnda', () => {
     assert.ok(Math.abs(gx - (altezzaOnda(x + e, z, t) - altezzaOnda(x - e, z, t)) / (2 * e)) < 1e-3);
     assert.ok(Math.abs(gz - (altezzaOnda(x, z + e, t) - altezzaOnda(x, z - e, t)) / (2 * e)) < 1e-3);
   }
+});
+
+// --- Tappa 2: pergamena ---------------------------------------------------------------------------
+
+test('flussoPergamena: il percorso completo, dal tocco al salvataggio riuscito', () => {
+  const f = flussoPergamena({ viaggio: 0, errore: null });
+  assert.equal(f.stato, 'attesa');
+  for (const [evento, atteso] of [
+    ['tocca', 'inMano'], ['sfila', 'sfilata'], ['srotola', 'scrittura'],
+    ['conferma', 'salvataggio'], ['riesce', 'salvato'],
+  ]) {
+    assert.equal(f.invia(evento), true, evento);
+    assert.equal(f.stato, atteso);
+  }
+});
+
+test('flussoPergamena: se il salvataggio fallisce si torna a scrivere, e si può riprovare', () => {
+  const f = flussoPergamena({ viaggio: 0, errore: null });
+  for (const e of ['tocca', 'sfila', 'srotola', 'conferma']) f.invia(e);
+  assert.equal(f.invia('fallisce'), true);
+  assert.equal(f.stato, 'scrittura');
+  assert.equal(f.invia('conferma'), true);
+  assert.equal(f.stato, 'salvataggio');
+});
+
+test('flussoPergamena: nuovo messaggio dalla spiaggia d\'arrivo parte con la bottiglia in mano', () => {
+  assert.equal(flussoPergamena({ viaggio: 2, errore: null }).stato, 'inMano');
+});
+
+test('flussoPergamena: con un avviso si parte già dalla scrittura', () => {
+  assert.equal(flussoPergamena({ viaggio: 0, errore: 'La bottiglia è già partita' }).stato, 'scrittura');
+});
+
+test('flussoPergamena: un evento fuori posto non cambia stato', () => {
+  const f = flussoPergamena({ viaggio: 0, errore: null });
+  assert.equal(f.invia('conferma'), false);
+  assert.equal(f.invia('riesce'), false);
+  assert.equal(f.stato, 'attesa');
+  for (const e of ['tocca', 'sfila', 'srotola', 'conferma', 'riesce']) f.invia(e);
+  assert.equal(f.invia('fallisce'), false);
+  assert.equal(f.stato, 'salvato');
+});
+
+test('piegaRotolo: la parte già srotolata è piatta', () => {
+  for (const s of [0, 0.05, 0.1, 0.2]) {
+    assert.deepEqual(piegaRotolo(s, 0.2, 0.02), { lungo: s, fuori: 0 });
+  }
+});
+
+test('piegaRotolo: continua dove inizia il rotolo, e il rotolo resta nel suo cilindro', () => {
+  const aperto = 0.1;
+  const r = 0.02;
+  const appena = piegaRotolo(aperto + 1e-6, aperto, r);
+  assert.ok(Math.abs(appena.lungo - aperto) < 1e-5);
+  assert.ok(Math.abs(appena.fuori) < 1e-5);
+  for (let s = aperto; s < 0.5; s += 0.003) {
+    const { lungo, fuori } = piegaRotolo(s, aperto, r);
+    assert.ok(Math.abs(lungo - aperto) <= r + 1e-9, `lungo ${lungo} a s=${s}`);
+    assert.ok(fuori >= -1e-9 && fuori <= 2 * r + 1e-9, `fuori ${fuori} a s=${s}`);
+  }
+});
+
+test('piegaRotolo: continuo lungo la carta (nessun salto tra punti vicini)', () => {
+  let prima = piegaRotolo(0, 0.05, 0.02);
+  for (let s = 0.001; s < 0.4; s += 0.001) {
+    const ora = piegaRotolo(s, 0.05, 0.02);
+    assert.ok(Math.hypot(ora.lungo - prima.lungo, ora.fuori - prima.fuori) <= 0.0011, `salto a s=${s}`);
+    prima = ora;
+  }
+});
+
+test('rettangoloInCamera: tutto lo schermo copre il campo visivo a quella distanza', () => {
+  const d = 0.5;
+  const fov = 60;
+  const r = rettangoloInCamera({ left: 0, top: 0, width: 400, height: 800 }, { larghezza: 400, altezza: 800 }, fov, d);
+  const alto = 2 * d * Math.tan((fov / 2) * Math.PI / 180);
+  assert.ok(Math.abs(r.altezza - alto) < 1e-9);
+  assert.ok(Math.abs(r.larghezza - alto * 0.5) < 1e-9);
+  assert.ok(Math.abs(r.x + r.larghezza / 2) < 1e-9);
+  assert.ok(Math.abs(r.y - r.altezza / 2) < 1e-9);
+});
+
+test('rettangoloInCamera: un riquadro al centro dello schermo è centrato', () => {
+  const r = rettangoloInCamera({ left: 100, top: 300, width: 200, height: 200 }, { larghezza: 400, altezza: 800 }, 60, 0.4);
+  assert.ok(Math.abs(r.x + r.larghezza / 2) < 1e-9);
+  assert.ok(Math.abs(r.y - r.altezza / 2) < 1e-9);
+  assert.ok(Math.abs(r.larghezza - r.altezza) < 1e-9);
+});
+
+test('eTocco: poco movimento in poco tempo è un tocco, altrimenti un trascinamento', () => {
+  assert.equal(eTocco(0, 0, 120), true);
+  assert.equal(eTocco(5, -6, 300), true);
+  assert.equal(eTocco(0, -30, 150), false);
+  assert.equal(eTocco(2, 2, 900), false);
 });

@@ -85,6 +85,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
   scena.fog = new THREE.Fog(0xffffff, 22, 72);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 700);
   camera.layers.enable(STRATO_BOTTIGLIA);
+  scena.add(camera); // così gli oggetti agganciati alla camera (bottiglia in mano, foglio) si disegnano
 
   const luceCielo = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.8);
   const luceSole = new THREE.DirectionalLight(0xffffff, 2.5);
@@ -273,6 +274,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
   }
 
   // --- ciclo di disegno -----------------------------------------------------------------------------
+  const ogniVolta = new Set(); // animazioni delle scene, chiamate a ogni fotogramma
   let fpsVoluti = 60;
   let ultimo = 0;
   let id = 0;
@@ -314,6 +316,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     mare.aggiorna(t, camera);
     spiaggia?.aggiorna(t);
     camera.updateMatrixWorld();
+    for (const fn of ogniVolta) fn(t, dt);
     bottiglia.aggiorna(t, camera, luce.soleDir);
     disegna();
   }
@@ -360,6 +363,11 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     fps(n) {
       fpsVoluti = n === 30 ? 30 : 60;
     },
+    /** Chiama fn(t, dt) a ogni fotogramma disegnato; restituisce la funzione che la stacca. */
+    ogniFotogramma(fn) {
+      ogniVolta.add(fn);
+      return () => ogniVolta.delete(fn);
+    },
     /** Posizione sullo schermo (pixel CSS) di un punto del mondo. */
     inSchermo(punto) {
       proiettato.copy(punto).project(camera);
@@ -372,6 +380,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     distruggi() {
       vivo = false;
       ferma();
+      ogniVolta.clear();
       document.removeEventListener('visibilitychange', suVisibilita);
       osservatore.disconnect();
       audio?.ambiente(false);
