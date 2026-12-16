@@ -19,6 +19,7 @@ uniform vec3 uSoleColore;
 uniform vec3 uNuvolaColore;
 uniform float uNuvole;
 uniform float uTempo;
+uniform float uStelle;
 varying vec3 vDir;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -54,6 +55,13 @@ void main() {
   vec3 nuvola = mix(uNuvolaColore * 0.82, uNuvolaColore, smoothstep(0.5, 0.9, n)) + uSoleColore * pow(s, 6.0) * 0.35;
   c = mix(c, nuvola, copertura * 0.9);
 
+  // stelle: punti fissi sulla cupola, solo di notte e dove non ci sono nuvole
+  if (uStelle > 0.001) {
+    vec2 g = d.xz / (d.y + 0.25) * 220.0;
+    float stella = step(0.9965, hash(floor(g))) * smoothstep(0.06, 0.3, d.y) * (1.0 - copertura);
+    c += vec3(0.9, 0.93, 1.0) * stella * uStelle;
+  }
+
   // sole: disco, alone stretto e alone largo, velati dalle nuvole
   c += uSoleColore * (pow(s, 1400.0) * 6.0 + pow(s, 90.0) * 0.45 + pow(s, 7.0) * 0.22) * (1.0 - copertura * 0.75);
 
@@ -78,6 +86,7 @@ export function creaCielo() {
     uNuvolaColore: { value: new THREE.Color() },
     uNuvole: { value: 0.5 },
     uTempo: { value: 0 },
+    uStelle: { value: 0 },
   };
   const cupola = new THREE.Mesh(
     new THREE.SphereGeometry(420, 32, 16),
@@ -107,9 +116,12 @@ export function creaCielo() {
     }
   }
 
+  const foschia = new THREE.Color();
+  let isolottiDi = null;
+
   return {
     gruppo,
-    /** luce: preset di mondo.js; luogo: chiave di ISOLOTTI. */
+    /** luce: preset di mondo.js; luogo: chiave di ISOLOTTI (senza luogo restano gli isolotti di prima). */
     imposta(luce, luogo) {
       uniforms.uZenit.value.set(luce.zenit);
       uniforms.uOrizzonte.value.set(luce.orizzonte);
@@ -117,9 +129,13 @@ export function creaCielo() {
       uniforms.uSoleColore.value.set(luce.sole);
       uniforms.uNuvolaColore.value.set(luce.nuvole);
       uniforms.uNuvole.value = luce.copertura;
+      uniforms.uStelle.value = luce.stelle ?? 0;
       // isolotti velati dalla foschia: verde scuro mescolato al colore dell'orizzonte
-      materialeIsolotto.color.set(luce.isolotti).lerp(new THREE.Color(luce.orizzonte), 0.45);
-      mettiIsolotti(luogo);
+      materialeIsolotto.color.set(luce.isolotti).lerp(foschia.set(luce.orizzonte), 0.45);
+      if (luogo !== undefined && luogo !== isolottiDi) {
+        mettiIsolotti(luogo);
+        isolottiDi = luogo;
+      }
     },
     aggiorna(t, camera) {
       uniforms.uTempo.value = t;

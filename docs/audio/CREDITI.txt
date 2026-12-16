@@ -5,9 +5,12 @@ onde.m4a
   Licenza: CC0 (pubblico dominio).
 
 gabbiano-1.m4a, gabbiano-2.m4a, gabbiano-3.m4a
-  Origine: DA CONFERMARE.
-  Licenza: DA CONFERMARE prima della pubblicazione.
+  Origine: "Gull Sounds" di AntumDeluge, opengameart.org/content/gull-sounds
+  (gull_01.ogg, gull_02.ogg, gull_03.ogg), estratti da una registrazione di Jonathon Jongsma.
+  Licenza: CC BY-SA 3.0, creativecommons.org/licenses/by-sa/3.0/
+  Le versioni convertite in m4a restano sotto la stessa licenza.
 
 splash.m4a
-  Origine: DA CONFERMARE (file splash2.wav).
-  Licenza: DA CONFERMARE prima della pubblicazione.
+  Origine: "Water Splash and sand footsteps" di Peludo,
+  opengameart.org/content/water-splash-and-sand-footsteps (splash2.wav).
+  Licenza: CC0 (pubblico dominio).

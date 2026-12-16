@@ -19,6 +19,7 @@ import { voloDa, galleggiamento, frenoDeriva } from '../docs/js/mondo/gioco.js';
 import { smorzamentoOnde } from '../docs/js/mondo/riva.js';
 import { piegaRotolo, rettangoloInCamera } from '../docs/js/mondo/carta.js';
 import { eTocco } from '../docs/js/mondo/gesti.js';
+import { mescolaColore, mescolaLuce, campionaOre } from '../docs/js/mondo/ore.js';
 
 // Traduce un'espressione GLSL semplice (solo sin, p.x, p.y, uniform scalari) in una funzione JS.
 function daGlsl(espressione, nomi) {
@@ -399,4 +400,43 @@ test('flussoSpiaggia: non si stappa una bottiglia ancora nella sabbia, né due v
   f.invia('stappa');
   assert.equal(f.invia('stappa'), false);
   assert.equal(f.stato, 'stappata');
+});
+
+// --- ore che passano (transizione col cielo) ----------------------------------------------------------
+
+const lucePiena = (colore, x, y, z, numero) => ({
+  zenit: colore, orizzonte: colore, sole: colore, nuvole: colore, copertura: numero,
+  soleDir: { x, y, z }, nebbia: [numero * 10, numero * 100], luceSole: numero,
+});
+
+test('mescolaColore: estremi esatti e metà strada in sRGB', () => {
+  assert.equal(mescolaColore('#000000', '#ffffff', 0), '#000000');
+  assert.equal(mescolaColore('#000000', '#ffffff', 1), '#ffffff');
+  assert.equal(mescolaColore('#000000', '#ffffff', 0.5), '#808080');
+  assert.equal(mescolaColore('#ff0000', '#0000ff', 0.25), '#bf0040');
+});
+
+test('mescolaLuce: colori, numeri, nebbia e sole (sempre di lunghezza 1)', () => {
+  const a = lucePiena('#000000', 1, 0, 0, 1);
+  const b = { ...lucePiena('#ffffff', 0, 1, 0, 3), stelle: 1 };
+  const m = mescolaLuce(a, b, 0.5);
+  assert.equal(m.zenit, '#808080');
+  assert.equal(m.copertura, 2);
+  assert.deepEqual(m.nebbia, [20, 200]);
+  assert.equal(m.stelle, 0.5, 'una chiave assente vale 0');
+  assert.ok(Math.abs(Math.hypot(m.soleDir.x, m.soleDir.y, m.soleDir.z) - 1) < 1e-9);
+  assert.ok(Math.abs(m.soleDir.x - m.soleDir.y) < 1e-9, 'a metà tra x e y');
+  assert.deepEqual(mescolaLuce(a, b, 0).soleDir, { x: 1, y: 0, z: 0 });
+});
+
+test('campionaOre: parte dalla prima luce, passa per quelle in mezzo, finisce esatta sull\'ultima', () => {
+  const seq = [lucePiena('#000000', 1, 0, 0, 0), lucePiena('#808080', 0, 1, 0, 1), lucePiena('#ffffff', 0, 0, 1, 2)];
+  assert.equal(campionaOre(seq, 0).zenit, '#000000');
+  assert.equal(campionaOre(seq, 0.5).zenit, '#808080');
+  assert.equal(campionaOre(seq, 0.5).copertura, 1);
+  assert.equal(campionaOre(seq, 1).zenit, '#ffffff');
+  assert.deepEqual(campionaOre(seq, 1).soleDir, { x: 0, y: 0, z: 1 });
+  assert.equal(campionaOre(seq, 1.7).zenit, '#ffffff', 'oltre la fine resta sull\'ultima');
+  assert.equal(campionaOre(seq, -1).zenit, '#000000');
+  assert.equal(campionaOre([seq[2]], 0.4).zenit, '#ffffff', 'una luce sola');
 });

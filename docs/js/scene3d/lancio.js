@@ -197,11 +197,16 @@ export function monta(contenitore, contesto, azioni) {
     g.position.y = -0.14;
     flusso.invia('ammarata');
     stato.textContent = 'La bottiglia è in mare.';
-    await mondo.inquadra('laterale', 1800);
+    await mondo.inquadra('laterale', 1600);
+    if (!attivo) return;
+    await anima(700, () => {}); // un attimo a guardarla galleggiare
+    if (!attivo) return;
+    // lo sguardo sale al cielo, passano le ore e si riabbassa sulla bottiglia in mare aperto
+    stato.textContent = '';
+    await mondo.passaDalCielo('mare');
     if (!attivo) return;
     mondo.fps(30);
-    await anima(2200, () => {});
-    if (attivo) azioni.avanti();
+    azioni.avanti();
   }
 
   inserisci();

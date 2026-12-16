@@ -8,6 +8,7 @@ import { creaMare } from './mare.js';
 import { creaSpiaggia } from './spiaggia.js';
 import { creaBottiglia, STRATO_BOTTIGLIA } from './bottiglia.js';
 import { DERIVA } from './gioco.js';
+import { campionaOre } from './ore.js';
 
 const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
@@ -30,6 +31,19 @@ const LUCI = {
     soleDir: dir(-0.35, 0.5, -0.8), isolotti: '#3e6b48',
     profondo: '#0d5a83', basso: '#2a9fb3', schiuma: '#ffffff', nebbia: [40, 98],
     cielo: '#cfe8ff', terra: '#6b8fa0', luceCielo: 1.8, luceSole: 2.4,
+  },
+  // solo di passaggio, mentre la camera guarda il cielo e passano le ore
+  notte: {
+    zenit: '#0a1430', orizzonte: '#1e2d52', sole: '#9fb0d8', nuvole: '#2b3a5e', copertura: 0.45,
+    soleDir: dir(-0.3, -0.35, -0.85), isolotti: '#1a2433',
+    profondo: '#0a1c33', basso: '#173a52', schiuma: '#9fb3c8', nebbia: [30, 90],
+    cielo: '#30406b', terra: '#1a2230', luceCielo: 0.6, luceSole: 0.4, stelle: 1,
+  },
+  alba: {
+    zenit: '#46609e', orizzonte: '#f4b493', sole: '#ffc794', nuvole: '#f7c6b2', copertura: 0.5,
+    soleDir: dir(0.85, 0.07, -0.5), isolotti: '#3b4a52',
+    profondo: '#1d4a72', basso: '#3f8f9c', schiuma: '#fff0e4', nebbia: [34, 94],
+    cielo: '#f2c3a4', terra: '#7d6f66', luceCielo: 1.3, luceSole: 2.0,
   },
 };
 
@@ -206,12 +220,59 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     return catena;
   }
 
+  let ore = null; // { inizio, durata, sequenza, risolvi } mentre passano le ore nel cielo
+  let corsaNuvole = 1; // quanto in fretta scorre il tempo del cielo
+
+  /**
+   * Cambia luogo senza dissolvenza: la camera alza lo sguardo al cielo, le ore passano (tramonto,
+   * notte, alba) fino alla luce del nuovo luogo, che intanto è cambiato sotto, poi la camera si
+   * riabbassa sulla bottiglia. Pensato per la bottiglia che galleggia: si risolve a camera giù.
+   */
+  function passaDalCielo(nome, { su = 1600, durata = 6000, giu = 2400 } = {}) {
+    if (!LUOGHI[nome]) throw new Error(`luogo sconosciuto: ${nome}`);
+    richiesto = nome;
+    catena = catena.then(async () => {
+      await inquadra('cielo', su);
+      const sequenza = [luce];
+      for (const l of [LUCI.tramonto, LUCI.notte, LUCI.alba, LUCI[LUOGHI[nome].luce]]) {
+        if (l !== sequenza.at(-1)) sequenza.push(l);
+      }
+      applicaLuogo(nome); // sotto lo sguardo rivolto al cielo; la luce la decide il passare delle ore
+      await new Promise((risolvi) => {
+        ore = { inizio: performance.now(), durata, sequenza, risolvi };
+      });
+      await inquadra('laterale', giu);
+    });
+    return catena;
+  }
+
+  function aggiornaOre(ora) {
+    if (!ore) return;
+    const p = Math.min(1, (ora - ore.inizio) / ore.durata);
+    corsaNuvole = 1 + 50 * Math.sin(Math.PI * p);
+    if (p < 1) {
+      applicaLuce(campionaOre(ore.sequenza, p));
+      return;
+    }
+    corsaNuvole = 1;
+    applicaLuce(ore.sequenza.at(-1));
+    const { risolvi } = ore;
+    ore = null;
+    risolvi();
+  }
+
   // --- inquadrature -------------------------------------------------------------------------------
   const mira = new THREE.Vector3();
   const tmp = new THREE.Vector3();
   let inquadratura = { nome: 'spiaggia', da: null, inizio: 0, durata: 0, risolvi: null };
 
   function posa(nome, t) {
+    if (nome === 'cielo') {
+      // dal punto di vista laterale, lo sguardo in alto verso il largo: né spiaggia né mare in vista
+      const b = bottiglia.gruppo.position;
+      const pos = new THREE.Vector3(b.x - 0.2, 0.4, b.z + 1.45);
+      return { pos, mira: new THREE.Vector3(0.2, 1.25, -1).multiplyScalar(10).add(pos) };
+    }
     if (nome === 'volo' || nome === 'laterale') {
       const b = bottiglia.gruppo.position;
       const lato = spiaggia?.riva.lato ?? -1;
@@ -314,6 +375,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
   let id = 0;
   let vivo = true;
   const inizio = performance.now();
+  let tempoCielo = 0; // il tempo delle nuvole: corre più in fretta mentre passano le ore
 
   function disegna() {
     if (forzaSfocatura > 0.001) {
@@ -346,7 +408,9 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     if (!sfocato && forzaSfocatura < 0.01) forzaSfocatura = 0;
 
     aggiornaCamera(ora, t, dt);
-    cielo.aggiorna(t, camera);
+    aggiornaOre(ora);
+    tempoCielo += dt * corsaNuvole;
+    cielo.aggiorna(tempoCielo, camera);
     mare.aggiorna(t, camera);
     spiaggia?.aggiorna(t);
     camera.updateMatrixWorld();
@@ -403,6 +467,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     },
     audio,
     vai,
+    passaDalCielo,
     inquadra,
     /** Sfoca il mondo lasciando nitida la bottiglia. */
     sfoca(attivo) {
