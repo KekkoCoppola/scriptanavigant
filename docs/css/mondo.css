@@ -48,16 +48,8 @@
 }
 .con-mondo main#scena.su-mondo > * { pointer-events: auto; }
 
-/* Le scene semplici non ancora rifatte in 3D: un pannello leggibile sopra il mondo */
-.con-mondo main#scena.in-pannello {
-  position: relative;
-  z-index: 1;
-  margin: calc(4.25rem + env(safe-area-inset-top)) auto 1rem;
-  width: min(100% - 2rem, 36rem);
-}
-
-.pannello-mondo,
-.con-mondo main#scena.in-pannello {
+/* Pannello leggibile sopra il mondo (errori, messaggi precedenti) */
+.pannello-mondo {
   --testo: #1d2a33;
   --accento: #1f5f7a;
   --tenue: #5b6b74;

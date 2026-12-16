@@ -24,18 +24,7 @@ function mostra(nome, contesto = {}, azioni = {}) {
   contenitore.replaceChildren();
   contenitore.focus({ preventScroll: true });
   scenaAttuale = nome;
-  if (mondo) {
-    const sulMondo = Boolean(SCENE[nome].sulMondo);
-    contenitore.classList.toggle('su-mondo', sulMondo);
-    contenitore.classList.toggle('in-pannello', !sulMondo);
-    if (!sulMondo) {
-      // scene non ancora rifatte in 3D: il luogo giusto, sfocato, dietro al pannello
-      mondo.vai(nome === 'spiaggia' ? 'arrivo' : 'mare', nome === 'spiaggia' ? { assetto: 'insabbiata' } : {});
-      mondo.inquadra('spiaggia');
-      mondo.sfoca(true);
-      mondo.fps(30);
-    }
-  }
+  contenitore.classList.toggle('su-mondo', Boolean(mondo && SCENE[nome].sulMondo));
   const completo = {
     viaggio: 0, partenza: null, arrivo: null, progresso: 0,
     messaggio: null, precedenti: [], errore: null, ...contesto, mondo,

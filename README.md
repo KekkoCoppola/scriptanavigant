@@ -45,17 +45,21 @@ bottiglie/{codice}/messaggi/{n}    n = 1, 2, 3, ...
 
 ```
 docs/                  sito pubblicato
-  index.html, css/base.css
-  js/main.js           avvio, stato, bozza, errori
+  index.html, css/base.css, css/mondo.css
+  js/main.js           avvio, stato, bozza, errori; sceglie scene 3D o semplici
   js/stato.js          calcolo pergamena / viaggio / spiaggia (funzioni pure)
   js/dati.js           unico modulo che parla con Firestore
   js/config.js         configurazione pubblica dell'app web; in locale usa l'emulatore
   js/demo.js           anteprima delle scene con ?demo, senza rete
-  js/scene/            una scena per file (segnaposto)
+  js/scene/            scene semplici, una per file (senza 3D)
+  js/scene3d/          le stesse scene sopra il mondo 3D, con i minigiochi
+  js/mondo/            mondo 3D: cielo, mare, spiagge, bottiglia, camera, audio, logica pura
+  audio/               onde, gabbiani, splash (.m4a) e CREDITI.txt
   vendor/firebase.js   SDK Firebase (app + firestore/lite) impacchettato
+  vendor/three.js      parti di Three.js usate dal mondo, impacchettate
 firestore.rules        regole di sicurezza
-test/                  test dello stato e delle regole
-strumenti/             genera-codici, backup, impacchetta-firebase
+test/                  test dello stato, del mondo (logica pura) e delle regole
+strumenti/             genera-codici, backup, impacchetta-firebase, impacchetta-three
 ```
 
 ## Sviluppo in locale
@@ -64,7 +68,7 @@ Servono Node 24.12 o successivo e, per l'emulatore, Java 21 o successivo (`JAVA_
 
 ```
 npm ci
-npm test                 # test dello stato + test delle regole sull'emulatore
+npm test                 # test dello stato, del mondo e delle regole sull'emulatore
 npm run emulatore        # emulatore Firestore su 127.0.0.1:8080 (progetto demo-scriptanavigant)
 python -m http.server 8000 --bind 127.0.0.1 -d docs
 ```
@@ -78,20 +82,44 @@ node strumenti/genera-codici.mjs --prova --base-url http://localhost:8000/ --con
 ```
 
 Modalità demo, senza rete (funziona anche sul sito pubblicato):
-`?demo=pergamena` (`&esito=errore`), `?demo=lancio`, `?demo=viaggio&p=0.4`, `?demo=spiaggia`,
-`?demo=errore&tipo=mancante|non-valido|rete|servizio`.
+`?demo=pergamena` (`&esito=errore`), `?demo=lancio`, `?demo=viaggio&p=0.4`,
+`?demo=spiaggia` (`&testo=...`, `&esito=errore`), `?demo=errore&tipo=mancante|non-valido|rete|servizio`.
+Si combinano con `&semplice` per vedere le scene senza 3D.
 
 ## Grafica
 
-Le scene in `docs/js/scene/` sono segnaposto essenziali. Ognuna esporta
+Il sito ha due serie di scene con lo stesso contratto: ognuna esporta
 `monta(contenitore, contesto, azioni)` e restituisce una funzione che la smonta.
 
 - `contesto`: `viaggio`, `partenza`, `arrivo`, `progresso` (0–1), `messaggio`, `precedenti`,
-  `errore`, `bozza`.
+  `errore`, `bozza`; le scene 3D ricevono anche `mondo`.
 - `azioni`: `lancia(testo)`, `apriMessaggio()`, `nuovoMessaggio()`, `avanti()`, `salvaBozza(testo)`.
 
+**Mondo 3D** (`js/mondo/`, `js/scene3d/`). Un solo canvas fisso dietro l'interfaccia, creato una
+volta e riusato da tutte le scene: spiaggia di partenza, spiaggia d'arrivo (specchiata, al
+tramonto), mare aperto. La bottiglia si raccoglie, la pergamena si sfila e si srotola nel foglio
+dove si scrive; dopo la conferma (e solo se il server ha salvato) si spinge il tappo e si lancia
+con una fionda; la camera segue la bottiglia in mare e resta di lato mentre le onde la portano.
+All'arrivo la bottiglia è conficcata nella sabbia, col tappo: si stappa e si legge. Ogni
+minigioco ha un pulsante che fa la stessa cosa con un tocco. La logica pura (stati delle scene,
+volo, galleggiamento, gesti) è in moduli senza Three.js, coperti da `test/mondo.test.mjs`.
+
+**Scene semplici** (`js/scene/`). Solo HTML e CSS. Si usano senza WebGL2, con "riduci movimento"
+attivo nel telefono, oppure aggiungendo `?semplice` al link. In quel caso Three.js e l'audio non
+vengono nemmeno scaricati.
+
+**Prestazioni.** Primo caricamento circa 230 KB compressi (Three.js 134 KB, Firebase 38 KB);
+l'audio (circa 120 KB) si scarica dopo il primo tocco. Densità dei pixel al massimo 2 (1,5 se il
+telefono rallenta), 60 fotogrammi al secondo nelle interazioni e 30 nel viaggio; a scheda
+nascosta o telefono bloccato non si disegna e l'audio è sospeso.
+
+**Three.js** si aggiorna con `npm run impacchetta:three`: impacchetta in `docs/vendor/three.js` solo
+i nomi elencati in `USATI` dentro `strumenti/impacchetta-three.mjs` (aggiungere lì un nome prima
+di usarlo) e il risultato si committa.
+
 Vincoli da mantenere: testi inseriti solo con `textContent` (mai `innerHTML`), nessuna risorsa
-esterna (font, immagini e suoni vanno copiati dentro `docs/`), rispetto di `prefers-reduced-motion`.
+esterna (font, immagini e suoni vanno copiati dentro `docs/`, con la licenza in
+`docs/audio/CREDITI.txt`), rispetto di `prefers-reduced-motion`.
 
 ## Script (in `strumenti/`)
 
@@ -106,10 +134,13 @@ viene mai stampata. Con `FIRESTORE_EMULATOR_HOST` impostata lavorano sull'emulat
 - `backup.mjs`: salva bottiglie e messaggi in `~/.scriptanavigant/backup/AAAA-MM-GG.json`.
   `--ripristina FILE [--conferma]` ricrea solo i documenti mancanti.
 - `impacchetta-firebase.mjs` (`npm run impacchetta`): rigenera `docs/vendor/firebase.js`.
+- `impacchetta-three.mjs` (`npm run impacchetta:three`): rigenera `docs/vendor/three.js`.
 
 ## Pubblicare
 
 - **Sito**: commit e push su `main`; GitHub Pages si aggiorna in 1–2 minuti.
+  GitHub Pages fa tenere i file in cache ai browser per 10 minuti: chi ha aperto il sito poco
+  prima può vedere la versione vecchia (o un misto) finché non ricarica la pagina dopo quel tempo.
 - **Regole**: prima `npm test` (devono passare tutti), poi
   `npx firebase deploy --only firestore:rules`.
 
