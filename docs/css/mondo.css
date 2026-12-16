@@ -214,3 +214,17 @@
   margin: 0;
   text-align: center;
 }
+.stato-pergamena.in-basso { top: auto; bottom: max(2.5rem, env(safe-area-inset-bottom)); }
+
+/* Viaggio: la data di arrivo, discreta, in alto sopra il mare */
+.data-arrivo {
+  margin: 3.25rem 0 auto;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(10, 30, 45, 0.28);
+  color: #fff;
+  font-size: 0.95rem;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  animation: comparsa 1.2s ease-out;
+}

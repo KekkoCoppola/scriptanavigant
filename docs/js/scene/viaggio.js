@@ -4,6 +4,9 @@
 
 const formato = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 
+/** "Arriverà a riva il …", uguale nella scena semplice e in quella 3D. */
+export const testoArrivo = (data) => `Arriverà a riva il ${formato.format(data)}.`;
+
 export function monta(contenitore, contesto) {
   const titolo = document.createElement('h1');
   titolo.textContent = 'La bottiglia è in viaggio';
@@ -28,7 +31,7 @@ export function monta(contenitore, contesto) {
 
   const arrivo = document.createElement('p');
   arrivo.className = 'data';
-  arrivo.textContent = contesto.arrivo ? `Arriverà a riva il ${formato.format(contesto.arrivo)}.` : '';
+  arrivo.textContent = contesto.arrivo ? testoArrivo(contesto.arrivo) : '';
 
   contenitore.append(titolo, avviso, mare, arrivo);
 

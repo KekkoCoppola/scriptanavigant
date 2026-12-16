@@ -7,6 +7,7 @@ import { creaCielo } from './cielo.js';
 import { creaMare } from './mare.js';
 import { creaSpiaggia } from './spiaggia.js';
 import { creaBottiglia, STRATO_BOTTIGLIA } from './bottiglia.js';
+import { DERIVA } from './gioco.js';
 
 const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
 
@@ -38,7 +39,8 @@ const LUOGHI = {
   mare: { riva: null, luce: 'mare', variante: null },
 };
 
-const SEGUONO = new Set(['volo', 'laterale']); // inquadrature che inseguono la bottiglia
+// inquadrature che inseguono la bottiglia: quanto in fretta si spostano la camera e il punto guardato
+const SEGUONO = new Map([['volo', { pos: 3.5, mira: 12 }], ['laterale', { pos: 3, mira: 3 }]]);
 
 const SFOCATURA = /* glsl */ `
 uniform sampler2D uMappa;
@@ -138,9 +140,19 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     contenitore.style.setProperty('--zenit', l.zenit);
   }
 
-  function applicaLuogo(nome) {
+  // la bottiglia torna al suo posto nella sabbia (se non sta galleggiando)
+  function posizionaBottiglia() {
+    if (!spiaggia || bottiglia.galleggiante) return;
+    bottiglia.gruppo.position.copy(spiaggia.ancora);
+    bottiglia.gruppo.rotation.set(0, spiaggia.riva.lato > 0 ? Math.PI : 0, 0);
+  }
+
+  let scatto = false; // la camera salta subito alla posa voluta invece di inseguirla
+
+  function applicaLuogo(nome, assetto) {
     const L = LUOGHI[nome];
     luogo = nome;
+    if (assetto) bottiglia.assetto(assetto);
     for (const s of Object.values(spiagge)) s.gruppo.visible = false;
     spiaggia = null;
     if (L.variante) {
@@ -150,26 +162,42 @@ export function creaMondo(contenitore, { audio = null } = {}) {
       }
       spiaggia = spiagge[nome];
       spiaggia.gruppo.visible = true;
-      bottiglia.gruppo.position.copy(spiaggia.ancora);
-      bottiglia.gruppo.rotation.y = L.riva.lato > 0 ? Math.PI : 0;
+      posizionaBottiglia();
+    } else if (bottiglia.galleggiante) {
+      // in mare aperto la bottiglia che galleggia riparte dal centro, senza riva vicina
+      bottiglia.gruppo.position.set(0, bottiglia.gruppo.position.y, 0);
+      bottiglia.galleggia(true, { riva: null, deriva: [DERIVA, 0] });
+      scatto = true;
     }
-    bottiglia.gruppo.visible = Boolean(spiaggia);
+    bottiglia.gruppo.visible = Boolean(spiaggia) || bottiglia.galleggiante;
     mare.impostaRiva(L.riva);
     applicaLuce(LUCI[L.luce], nome);
     audio?.ambiente(true);
   }
 
   /** Cambia ambientazione con una breve dissolvenza. Si risolve quando il nuovo luogo è visibile. */
-  function vai(nome) {
+  /**
+   * Va in un luogo con una dissolvenza. `assetto` della bottiglia, se dato, si applica quando il velo
+   * copre la scena, così non si vede la bottiglia cambiare posa nel luogo vecchio.
+   */
+  function vai(nome, { assetto = null } = {}) {
     if (!LUOGHI[nome]) throw new Error(`luogo sconosciuto: ${nome}`);
-    if (nome === richiesto) return catena;
+    if (nome === richiesto) {
+      // stesso luogo: se la bottiglia era in mare e la si vuole di nuovo sulla sabbia, ci torna
+      catena = catena.then(() => {
+        if (assetto) bottiglia.assetto(assetto);
+        bottiglia.gruppo.visible = Boolean(spiaggia) || bottiglia.galleggiante;
+        posizionaBottiglia();
+      });
+      return catena;
+    }
     richiesto = nome;
     catena = catena.then(async () => {
       if (luogo !== null) {
         velo.classList.remove('via');
         await attendi(320);
       }
-      applicaLuogo(nome);
+      applicaLuogo(nome, assetto);
       await attendi(80);
       velo.classList.add('via');
     });
@@ -184,8 +212,10 @@ export function creaMondo(contenitore, { audio = null } = {}) {
   function posa(nome, t) {
     if (nome === 'volo' || nome === 'laterale') {
       const b = bottiglia.gruppo.position;
-      if (nome === 'volo') return { pos: tmp.set(b.x - 2.4, b.y + 1.3, b.z + 3.2).clone(), mira: b.clone() };
-      return { pos: tmp.set(b.x, b.y + 0.55, b.z + 2.8).clone(), mira: tmp.set(b.x, b.y + 0.12, b.z).clone() };
+      const lato = spiaggia?.riva.lato ?? -1;
+      // in volo la camera insegue da terra; di lato guarda la bottiglia con il mare che scorre verso destra
+      if (nome === 'volo') return { pos: tmp.set(b.x + lato * 1.4, b.y + 0.7, b.z + 1.8).clone(), mira: b.clone() };
+      return { pos: tmp.set(b.x - 0.2, 0.4, b.z + 1.45).clone(), mira: tmp.set(b.x + 0.12, 0.05, b.z).clone() };
     }
     if (!spiaggia) {
       // mare aperto
@@ -221,6 +251,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     });
   }
 
+  let fotogrammi = 0;
   function aggiornaCamera(ora, t, dt) {
     const voluta = posa(inquadratura.nome, t);
     if (inquadratura.da) {
@@ -233,14 +264,15 @@ export function creaMondo(contenitore, { audio = null } = {}) {
         inquadratura.risolvi?.();
         inquadratura.risolvi = null;
       }
-    } else if (SEGUONO.has(inquadratura.nome)) {
-      const k = 1 - Math.exp(-dt * 3);
-      camera.position.lerp(voluta.pos, k);
-      mira.lerp(voluta.mira, k);
+    } else if (SEGUONO.has(inquadratura.nome) && !scatto) {
+      const ritmo = SEGUONO.get(inquadratura.nome);
+      camera.position.lerp(voluta.pos, 1 - Math.exp(-dt * ritmo.pos));
+      mira.lerp(voluta.mira, 1 - Math.exp(-dt * ritmo.mira));
     } else {
       camera.position.copy(voluta.pos);
       mira.copy(voluta.mira);
     }
+    scatto = false;
     camera.lookAt(mira);
   }
 
@@ -316,6 +348,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
     mare.aggiorna(t, camera);
     spiaggia?.aggiorna(t);
     camera.updateMatrixWorld();
+    fotogrammi++;
     for (const fn of ogniVolta) fn(t, dt);
     bottiglia.aggiorna(t, camera, luce.soleDir);
     disegna();
@@ -352,7 +385,20 @@ export function creaMondo(contenitore, { audio = null } = {}) {
   return {
     canvas,
     camera,
+    scena,
     bottiglia,
+    /** Luogo mostrato ora ('partenza', 'arrivo', 'mare' o null prima del primo). */
+    get luogo() {
+      return luogo;
+    },
+    /** Riva della spiaggia mostrata ({ lato, fase }) o null in mare aperto. */
+    get riva() {
+      return spiaggia?.riva ?? null;
+    },
+    /** Fotogrammi disegnati finora (per controllare che a scheda nascosta non si disegni). */
+    get fotogrammi() {
+      return fotogrammi;
+    },
     audio,
     vai,
     inquadra,

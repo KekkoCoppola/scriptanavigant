@@ -10,14 +10,13 @@ import { trascina } from '../mondo/gesti.js';
 import { rettangoloInCamera } from '../mondo/carta.js';
 import { creaFoglio, cartaImmagine } from '../mondo/foglio.js';
 import { NOTA_PRIVACY } from '../scene/pergamena.js';
-import { RAGGIO_PERGAMENA, LUNGHEZZA_PERGAMENA } from '../mondo/bottiglia.js';
+import { RAGGIO_PERGAMENA, LUNGHEZZA_PERGAMENA, SFILATA_PERGAMENA as SFILATA } from '../mondo/bottiglia.js';
 
 export const sulMondo = true;
 
 const MASSIMO = 2000; // uguale a LUNGHEZZA_MASSIMA in stato.js e al limite delle regole
 const DISTANZA = 0.36; // metri tra la camera e il foglio 3D
 const RAGGIO = 0.022; // raggio del rotolo, alla stessa scala
-const SFILATA = 0.33; // di quanto sale la pergamena per uscire dal collo
 const liscio = (p) => p * p * (3 - 2 * p);
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
 

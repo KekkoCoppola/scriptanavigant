@@ -24,6 +24,15 @@ const liscio = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 
+/**
+ * Quanto restano alte le onde in quel punto: 1 al largo, 0,3 sulla riva, 1 senza riva (mare aperto).
+ * È la stessa formula di smorzamento() nello shader del mare, così la bottiglia galleggia sull'acqua disegnata.
+ */
+export function smorzamentoOnde(x, z, riva) {
+  if (!riva) return 1;
+  return 1 - 0.7 * (1 - liscio(1, 16, -distanzaRiva(x, z, riva)));
+}
+
 function hash(x, z) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);

@@ -30,8 +30,7 @@ function mostra(nome, contesto = {}, azioni = {}) {
     contenitore.classList.toggle('in-pannello', !sulMondo);
     if (!sulMondo) {
       // scene non ancora rifatte in 3D: il luogo giusto, sfocato, dietro al pannello
-      mondo.vai(nome === 'spiaggia' ? 'arrivo' : 'mare');
-      if (nome === 'spiaggia') mondo.bottiglia.assetto('insabbiata');
+      mondo.vai(nome === 'spiaggia' ? 'arrivo' : 'mare', nome === 'spiaggia' ? { assetto: 'insabbiata' } : {});
       mondo.inquadra('spiaggia');
       mondo.sfoca(true);
       mondo.fps(30);
@@ -63,17 +62,22 @@ if (!parametri.has('semplice') && supportaMondo(window)) {
 
 /** Carica Three.js e le scene 3D, crea il mondo una volta sola. */
 async function preparaMondo() {
-  const [{ creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d] = await Promise.all([
+  const [{ creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d, lancio3d, viaggio3d] = await Promise.all([
     import('./mondo/mondo.js'),
     import('./mondo/audio.js'),
     import('./scene3d/caricamento.js'),
     import('./scene3d/errore.js'),
     import('./scene3d/pergamena.js'),
+    import('./scene3d/lancio.js'),
+    import('./scene3d/viaggio.js'),
   ]);
   const audio = creaAudio('audio/');
   const creato = creaMondo(document.getElementById('mondo'), { audio });
   document.body.classList.add('con-mondo');
-  SCENE = { ...SCENE, caricamento: caricamento3d, errore: errore3d, pergamena: pergamena3d };
+  SCENE = {
+    ...SCENE,
+    caricamento: caricamento3d, errore: errore3d, pergamena: pergamena3d, lancio: lancio3d, viaggio: viaggio3d,
+  };
   // il browser concede il suono solo dopo un gesto: ogni tocco o tasto prova a sbloccarlo
   const sblocca = () => { audio.sblocca().catch(() => {}); };
   document.addEventListener('pointerup', sblocca, true);

@@ -3,6 +3,7 @@
 // Il corpo sta sullo strato 1, così resta nitido quando il resto del mondo è sfocato.
 
 import * as THREE from '../../vendor/three.js';
+import { galleggiamento, frenoDeriva } from './gioco.js';
 
 export const STRATO_BOTTIGLIA = 1;
 /** Raggio e lunghezza della pergamena arrotolata: passa dal collo (raggio interno ~1,45 cm). */
@@ -20,6 +21,13 @@ const PROFILO = [
 const MANO_POS = new THREE.Vector3(0.0, -0.15, -0.55);
 const MANO_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.22, 0.5, -0.1));
 const PERGAMENA_POS = new THREE.Vector3(0.004, 0.1, 0.002);
+/** Di quanto sale la pergamena per uscire tutta dal collo. */
+export const SFILATA_PERGAMENA = 0.33;
+const COLLO_Y = 0.303; // dove sta il tappo quando è dentro
+const MEZZO = new THREE.Vector3(0, 0.15, 0); // centro della bottiglia nel suo riferimento
+// distesa sul fianco, collo verso +x e un po' in su: così galleggia
+const DISTESA = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -(Math.PI / 2 - 0.14)));
+const SU = new THREE.Vector3(0, 1, 0);
 
 const VERTICE = /* glsl */ `
 varying vec3 vN;
@@ -211,6 +219,34 @@ export function creaBottiglia() {
   const qB = new THREE.Quaternion();
   const qG = new THREE.Quaternion();
 
+  // galleggiamento: segue l'acqua disegnata e scivola con la corrente
+  const mare = { attivo: false, riva: null, deriva: new THREE.Vector2(), tPrima: null, subito: false };
+  const normale = new THREE.Vector3();
+  const qOnda = new THREE.Quaternion();
+  const qVoluta = new THREE.Quaternion();
+  const qGiro = new THREE.Quaternion();
+  const sTmp = new THREE.Vector3();
+
+  function aggiornaGalleggiamento(t) {
+    const dt = mare.tPrima === null ? 0 : Math.min(0.1, t - mare.tPrima);
+    mare.tPrima = t;
+    const freno = frenoDeriva(gruppo.position.x, gruppo.position.z, mare.riva, mare.deriva.x);
+    gruppo.position.x += mare.deriva.x * freno * dt;
+    gruppo.position.z += mare.deriva.y * freno * dt;
+    const g = galleggiamento(gruppo.position.x, gruppo.position.z, t, mare.riva);
+    // subito: al primo fotogramma è già adagiata sull'acqua, senza assestarsi
+    const k = mare.subito ? 1 : 1 - Math.exp(-dt * 4);
+    mare.subito = false;
+    gruppo.position.y += (g.y + 0.014 - gruppo.position.y) * k; // il vetro pieno d'aria sta un po' fuori
+    normale.set(-g.pendenzaX, 1, -g.pendenzaZ).normalize();
+    qOnda.setFromUnitVectors(SU, normale);
+    qGiro.setFromAxisAngle(SU, 0.18 * Math.sin(t * 0.37) + 0.1 * Math.sin(t * 0.9 + 1));
+    qVoluta.copy(qOnda).multiply(qGiro).multiply(DISTESA);
+    corpo.quaternion.slerp(qVoluta, k);
+    // il centro della bottiglia, non la base, sta sul punto che galleggia
+    corpo.position.copy(MEZZO).applyQuaternion(corpo.quaternion).negate();
+  }
+
   function rimettiPergamena() {
     corpo.add(pergamena);
     pergamena.position.copy(PERGAMENA_POS);
@@ -274,6 +310,7 @@ export function creaBottiglia() {
     cumulo,
     /** 'aperta': infilata nella sabbia, stappata. 'tappata': pulita e chiusa. 'insabbiata': conficcata, chiusa, sporca di sabbia. */
     assetto(nome) {
+      mare.attivo = false;
       if (nome === 'aperta') {
         inSabbia(true);
         tappa(false);
@@ -297,6 +334,55 @@ export function creaBottiglia() {
     mano,
     /** Rimette la pergamena arrotolata dentro la bottiglia, dopo che una scena l'ha spostata. */
     rimettiPergamena,
+    /** Tappo sopra il collo: 0 appena sopra (da spingere), 1 dentro. */
+    posizioneTappo(p) {
+      corpo.add(tappo);
+      strato(tappo, STRATO_BOTTIGLIA);
+      tappo.rotation.set(0, 0, 0);
+      // sotto 0 il tappo sta più in alto, per farlo arrivare dall'alto
+      tappo.position.set(0, COLLO_Y + 0.045 * (1 - Math.min(1, p)), 0);
+    },
+    /** Lascia la bottiglia libera dove si trova (per il volo): niente più mano né sabbia. */
+    staccaDallaMano() {
+      corpo.updateWorldMatrix(true, false);
+      corpo.matrixWorld.decompose(pA, qA, sTmp);
+      mano.peso = 0;
+      mano.giu = 0;
+      inPresa = false;
+      cumulo.visible = false;
+      ombra.visible = false;
+      gruppo.position.copy(pA);
+      gruppo.quaternion.copy(qA);
+      corpo.position.set(0, 0, 0);
+      corpo.quaternion.identity();
+      posaSabbia.pos.set(0, 0, 0);
+      posaSabbia.quat.identity();
+    },
+    /**
+     * Galleggia sulle onde (riva: null in mare aperto); deriva [vx, vz] in m/s, se assente resta quella di prima.
+     * subito: compare già distesa sull'acqua invece di adagiarsi piano.
+     */
+    galleggia(attivo, { riva = null, deriva = null, subito = false } = {}) {
+      if (attivo && !mare.attivo) {
+        mare.subito = subito;
+        // l'orientamento attuale passa tutto al corpo, poi si adagia sull'acqua piano piano
+        corpo.getWorldQuaternion(qA);
+        gruppo.quaternion.identity();
+        corpo.quaternion.copy(qA);
+        mano.peso = 0;
+        inPresa = false;
+        mare.tPrima = null;
+        cumulo.visible = false;
+        ombra.visible = false;
+        gruppo.visible = true;
+      }
+      mare.attivo = attivo;
+      mare.riva = riva;
+      if (deriva) mare.deriva.set(deriva[0], deriva[1]);
+    },
+    get galleggiante() {
+      return mare.attivo;
+    },
     luccichio(attivo) {
       luccica = attivo;
       luccichio.visible = attivo;
@@ -309,7 +395,8 @@ export function creaBottiglia() {
       uniforms.uSoleColore.value.set(luce.sole);
     },
     aggiorna(t, camera, soleDir) {
-      aggiornaPresa(camera);
+      if (mare.attivo) aggiornaGalleggiamento(t);
+      else aggiornaPresa(camera);
       uniforms.uSoleV.value.copy(sole.copy(soleDir).transformDirection(camera.matrixWorldInverse));
       if (luccica) {
         // un lampo ogni 2,4 s, sempre rivolto alla camera

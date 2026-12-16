@@ -14,7 +14,9 @@ import { glslOnde, glslNormaleOnde } from '../docs/js/mondo/onde.js';
 import {
   PENDENZA, FONDO, distanzaRiva, xPerDistanza, altezzaSabbia, glslRiva,
 } from '../docs/js/mondo/riva.js';
-import { flussoPergamena } from '../docs/js/mondo/flussi.js';
+import { flussoPergamena, flussoLancio } from '../docs/js/mondo/flussi.js';
+import { voloDa, galleggiamento, frenoDeriva } from '../docs/js/mondo/gioco.js';
+import { smorzamentoOnde } from '../docs/js/mondo/riva.js';
 import { piegaRotolo, rettangoloInCamera } from '../docs/js/mondo/carta.js';
 import { eTocco } from '../docs/js/mondo/gesti.js';
 
@@ -283,4 +285,97 @@ test('eTocco: poco movimento in poco tempo è un tocco, altrimenti un trasciname
   assert.equal(eTocco(5, -6, 300), true);
   assert.equal(eTocco(0, -30, 150), false);
   assert.equal(eTocco(2, 2, 900), false);
+});
+
+// --- Tappa 3: tappo, lancio, viaggio ------------------------------------------------------------------
+
+test('flussoLancio: inserimento → tappo → fionda → volo → in mare', () => {
+  const f = flussoLancio();
+  assert.equal(f.stato, 'inserimento');
+  for (const [evento, atteso] of [
+    ['inserita', 'tappo'], ['tappata', 'fionda'], ['lanciata', 'volo'], ['ammarata', 'inMare'],
+  ]) {
+    assert.equal(f.invia(evento), true, evento);
+    assert.equal(f.stato, atteso);
+  }
+});
+
+test('flussoLancio: non si lancia una bottiglia aperta', () => {
+  const f = flussoLancio();
+  f.invia('inserita');
+  assert.equal(f.invia('lanciata'), false);
+  assert.equal(f.stato, 'tappo');
+});
+
+const RIVE = [{ lato: -1, fase: 0 }, { lato: 1, fase: 2 }];
+
+test('voloDa: parte dalla mano e finisce a quota 0, sempre in acqua, da tutte e due le spiagge', () => {
+  for (const riva of RIVE) {
+    const partenza = { x: -riva.lato * -2.6, y: 0.9, z: 0.6 };
+    for (const forza of [0, 0.3, 1]) {
+      const inizio = voloDa(partenza, forza, 0, riva);
+      assert.deepEqual(inizio, partenza);
+      const fine = voloDa(partenza, forza, 1, riva);
+      assert.ok(Math.abs(fine.y) < 1e-9);
+      assert.ok(distanzaRiva(fine.x, fine.z, riva) < -1.5, `lato ${riva.lato}, forza ${forza}: troppo vicino a riva`);
+    }
+  }
+});
+
+test('voloDa: più forza, più lontano dalla riva; a metà vola più in alto della partenza', () => {
+  for (const riva of RIVE) {
+    const partenza = { x: riva.lato * 2.6, y: 0.9, z: 0.6 };
+    const debole = voloDa(partenza, 0.1, 1, riva);
+    const forte = voloDa(partenza, 0.9, 1, riva);
+    assert.ok(distanzaRiva(forte.x, forte.z, riva) < distanzaRiva(debole.x, debole.z, riva));
+    assert.ok(voloDa(partenza, 0.1, 0.5, riva).y > partenza.y);
+  }
+});
+
+test('smorzamentoOnde: pieno al largo, 0,3 sulla riva, 1 senza riva', () => {
+  const riva = { lato: -1, fase: 0 };
+  assert.equal(smorzamentoOnde(0, 0, null), 1);
+  assert.ok(Math.abs(smorzamentoOnde(xPerDistanza(-30, 0, riva), 0, riva) - 1) < 1e-9);
+  assert.ok(Math.abs(smorzamentoOnde(xPerDistanza(0, 0, riva), 0, riva) - 0.3) < 1e-9);
+  let prima = 0.3;
+  for (let s = 0; s >= -20; s -= 1) {
+    const ora = smorzamentoOnde(xPerDistanza(s, 3, riva), 3, riva);
+    assert.ok(ora >= prima - 1e-9);
+    prima = ora;
+  }
+});
+
+test('galleggiamento: senza riva è la superficie delle onde, con pendenze coerenti', () => {
+  for (const [x, z, t] of [[0, 0, 0], [3.3, -1.2, 7.5], [-12, 40, 100]]) {
+    const g = galleggiamento(x, z, t, null);
+    assert.ok(Math.abs(g.y - altezzaOnda(x, z, t)) < 1e-12);
+    const e = 1e-4;
+    const dx = (altezzaOnda(x + e, z, t) - altezzaOnda(x - e, z, t)) / (2 * e);
+    const dz = (altezzaOnda(x, z + e, t) - altezzaOnda(x, z - e, t)) / (2 * e);
+    assert.ok(Math.abs(g.pendenzaX - dx) < 1e-3);
+    assert.ok(Math.abs(g.pendenzaZ - dz) < 1e-3);
+  }
+});
+
+test('galleggiamento: vicino a riva le onde sono smorzate come nel mare disegnato', () => {
+  const riva = { lato: -1, fase: 0 };
+  const x = xPerDistanza(-2, 0, riva);
+  for (const t of [0, 1.7, 9]) {
+    const g = galleggiamento(x, 0, t, riva);
+    assert.ok(Math.abs(g.y - altezzaOnda(x, 0, t) * smorzamentoOnde(x, 0, riva)) < 1e-12);
+  }
+});
+
+test('frenoDeriva: verso terra rallenta fino a fermarsi a 1,5 m dalla riva; al largo o verso il mare non frena', () => {
+  for (const riva of RIVE) {
+    const versoTerra = riva.lato; // vx con lo stesso segno di lato porta verso la sabbia
+    const a = (s) => xPerDistanza(s, 0, riva);
+    assert.equal(frenoDeriva(a(-10), 0, riva, versoTerra), 1);
+    assert.equal(frenoDeriva(a(-1.5), 0, riva, versoTerra), 0);
+    assert.equal(frenoDeriva(a(-0.5), 0, riva, versoTerra), 0);
+    const mezzo = frenoDeriva(a(-2.25), 0, riva, versoTerra);
+    assert.ok(mezzo > 0 && mezzo < 1);
+    assert.equal(frenoDeriva(a(-1), 0, riva, -versoTerra), 1);
+  }
+  assert.equal(frenoDeriva(0, 0, null, 1), 1);
 });

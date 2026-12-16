@@ -32,3 +32,13 @@ export function flussoPergamena({ viaggio = 0, errore = null } = {}) {
     salvataggio: { fallisce: 'scrittura', riesce: 'salvato' },
   });
 }
+
+/** Scena lancio: la pergamena entra, si tappa, si lancia, la bottiglia ammara. */
+export function flussoLancio() {
+  return crea('inserimento', {
+    inserimento: { inserita: 'tappo' },
+    tappo: { tappata: 'fionda' },
+    fionda: { lanciata: 'volo' },
+    volo: { ammarata: 'inMare' },
+  });
+}
