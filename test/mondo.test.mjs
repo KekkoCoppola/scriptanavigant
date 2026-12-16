@@ -20,6 +20,7 @@ import { smorzamentoOnde } from '../docs/js/mondo/riva.js';
 import { piegaRotolo, rettangoloInCamera } from '../docs/js/mondo/carta.js';
 import { eTocco } from '../docs/js/mondo/gesti.js';
 import { mescolaColore, mescolaLuce, campionaOre } from '../docs/js/mondo/ore.js';
+import { scattoPasso } from '../docs/js/mondo/aptica.js';
 
 // Traduce un'espressione GLSL semplice (solo sin, p.x, p.y, uniform scalari) in una funzione JS.
 function daGlsl(espressione, nomi) {
@@ -383,10 +384,17 @@ test('frenoDeriva: verso terra rallenta fino a fermarsi a 1,5 m dalla riva; al l
 
 // --- Tappa 4: spiaggia di arrivo -----------------------------------------------------------------------
 
-test('flussoSpiaggia: attesa → in mano → stappata → lettura', () => {
+test('flussoSpiaggia: attesa → in mano → stappata → lettura → chiusura → rilettura', () => {
   const f = flussoSpiaggia();
   assert.equal(f.stato, 'attesa');
-  for (const [evento, atteso] of [['tocca', 'inMano'], ['stappa', 'stappata'], ['srotola', 'lettura']]) {
+  for (const [evento, atteso] of [
+    ['tocca', 'inMano'],
+    ['stappa', 'stappata'],
+    ['srotola', 'lettura'],
+    ['chiudi', 'chiusa'],
+    ['rileggi', 'stappata'],
+    ['srotola', 'lettura'],
+  ]) {
     assert.equal(f.invia(evento), true, evento);
     assert.equal(f.stato, atteso);
   }
@@ -439,4 +447,10 @@ test('campionaOre: parte dalla prima luce, passa per quelle in mezzo, finisce es
   assert.equal(campionaOre(seq, 1.7).zenit, '#ffffff', 'oltre la fine resta sull\'ultima');
   assert.equal(campionaOre(seq, -1).zenit, '#000000');
   assert.equal(campionaOre([seq[2]], 0.4).zenit, '#ffffff', 'una luce sola');
+});
+
+test('scattoPasso rileva il superamento di una tacca aptica durante il trascinamento', () => {
+  assert.equal(scattoPasso(0.01, 0.05, 0.085), false);
+  assert.equal(scattoPasso(0.08, 0.09, 0.085), true);
+  assert.equal(scattoPasso(0.25, 0.25, 0.085), false);
 });

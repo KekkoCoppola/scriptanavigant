@@ -1,12 +1,11 @@
-// Il foglio della pergamena in 3D: si srotola e si arrotola davanti alla camera, esattamente sopra
-// il riquadro dove poi compare (o da cui sparisce) il foglio HTML con il campo di testo.
-// La carta è la stessa immagine nei due casi, così il passaggio non si nota.
+// Il foglio della pergamena in 3D: carta invecchiata ad alta definizione (768x1280) condivisa
+// esattamente tra il rotolo 3D e il foglio HTML, così la transizione resta invisibile.
 
 import * as THREE from '../../vendor/three.js';
 import { piegaRotolo } from './carta.js';
 import { STRATO_BOTTIGLIA } from './bottiglia.js';
 
-const SEGMENTI = 72; // lungo la carta
+const SEGMENTI = 88; // lungo la carta, per una spirale morbida senza spigoli
 
 let carta = null;
 
@@ -19,54 +18,90 @@ function casuale(seme) {
   };
 }
 
-/** L'immagine della carta (canvas), disegnata una volta sola. */
+/** L'immagine della carta (canvas 768x1280), disegnata una volta sola. */
 export function cartaCanvas() {
   if (carta) return carta;
   const c = document.createElement('canvas');
-  c.width = 384;
-  c.height = 640;
+  c.width = 768;
+  c.height = 1280;
   const g = c.getContext('2d');
   const rng = casuale(7);
-  g.fillStyle = '#f2e3bd';
+
+  // fondo pergamena caldo giallastro antico, allineato al rotolo nella bottiglia
+  const base = g.createRadialGradient(c.width * 0.5, c.height * 0.45, 40, c.width * 0.5, c.height * 0.5, c.height * 0.7);
+  base.addColorStop(0, '#eed387');
+  base.addColorStop(0.68, '#e2be67');
+  base.addColorStop(1, '#cb9e46');
+  g.fillStyle = base;
   g.fillRect(0, 0, c.width, c.height);
-  // macchie larghe e morbide
-  for (let i = 0; i < 26; i++) {
+
+  // macchie d'acqua di mare e aloni ambrati morbidi
+  for (let i = 0; i < 42; i++) {
     const x = rng() * c.width;
     const y = rng() * c.height;
-    const r = 20 + rng() * 90;
+    const r = 36 + rng() * 170;
     const m = g.createRadialGradient(x, y, 0, x, y, r);
-    m.addColorStop(0, `rgba(176, 128, 62, ${0.05 + rng() * 0.07})`);
-    m.addColorStop(1, 'rgba(176, 128, 62, 0)');
+    m.addColorStop(0, `rgba(148, 88, 22, ${0.035 + rng() * 0.055})`);
+    m.addColorStop(0.7, `rgba(160, 102, 32, ${0.015 + rng() * 0.025})`);
+    m.addColorStop(1, 'rgba(160, 102, 32, 0)');
     g.fillStyle = m;
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  // granelli e fibre
-  for (let i = 0; i < 1600; i++) {
-    g.fillStyle = `rgba(110, 76, 36, ${rng() * 0.12})`;
-    g.fillRect(rng() * c.width, rng() * c.height, 1 + rng(), 1 + rng());
+
+  // grana fine e fibre di cellulosa
+  for (let i = 0; i < 4200; i++) {
+    const chiaro = rng() > 0.65;
+    g.fillStyle = chiaro
+      ? `rgba(255, 240, 186, ${rng() * 0.14})`
+      : `rgba(98, 58, 16, ${rng() * 0.1})`;
+    g.fillRect(rng() * c.width, rng() * c.height, 1 + rng() * 2, 1 + rng() * 2);
   }
-  g.strokeStyle = 'rgba(150, 110, 60, 0.08)';
-  for (let i = 0; i < 40; i++) {
+
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 95; i++) {
+    g.strokeStyle = `rgba(128, 82, 28, ${0.035 + rng() * 0.06})`;
     const x = rng() * c.width;
     const y = rng() * c.height;
     g.beginPath();
     g.moveTo(x, y);
-    g.lineTo(x + (rng() - 0.5) * 60, y + (rng() - 0.5) * 12);
+    g.quadraticCurveTo(
+      x + (rng() - 0.5) * 60, y + (rng() - 0.5) * 20,
+      x + (rng() - 0.5) * 110, y + (rng() - 0.5) * 28,
+    );
     g.stroke();
   }
-  // bordi scuriti dal tempo
-  const v = g.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.28, c.width / 2, c.height / 2, c.height * 0.62);
-  v.addColorStop(0, 'rgba(140, 92, 38, 0)');
-  v.addColorStop(1, 'rgba(140, 92, 38, 0.32)');
+
+  // sottili pieghe orizzontali dell'arrotolamento
+  for (let y = 160; y < c.height; y += 220) {
+    const pg = g.createLinearGradient(0, y - 14, 0, y + 14);
+    pg.addColorStop(0, 'rgba(116, 68, 18, 0)');
+    pg.addColorStop(0.5, 'rgba(116, 68, 18, 0.05)');
+    pg.addColorStop(1, 'rgba(255, 240, 188, 0.045)');
+    g.fillStyle = pg;
+    g.fillRect(0, y - 14, c.width, 28);
+  }
+
+  // bordi invecchiati e leggera cornice interna appena accennata
+  const v = g.createRadialGradient(c.width / 2, c.height / 2, c.height * 0.28, c.width / 2, c.height / 2, c.height * 0.64);
+  v.addColorStop(0, 'rgba(116, 68, 18, 0)');
+  v.addColorStop(1, 'rgba(116, 68, 18, 0.28)');
   g.fillStyle = v;
   g.fillRect(0, 0, c.width, c.height);
-  for (const [x0, y0, x1, y1] of [[0, 0, 22, 0], [c.width, 0, c.width - 22, 0], [0, 0, 0, 22], [0, c.height, 0, c.height - 22]]) {
+
+  for (const [x0, y0, x1, y1] of [
+    [0, 0, 44, 0], [c.width, 0, c.width - 44, 0], [0, 0, 0, 44], [0, c.height, 0, c.height - 44],
+  ]) {
     const b = g.createLinearGradient(x0, y0, x1, y1);
-    b.addColorStop(0, 'rgba(120, 78, 30, 0.35)');
-    b.addColorStop(1, 'rgba(120, 78, 30, 0)');
+    b.addColorStop(0, 'rgba(102, 58, 14, 0.34)');
+    b.addColorStop(1, 'rgba(102, 58, 14, 0)');
     g.fillStyle = b;
     g.fillRect(0, 0, c.width, c.height);
   }
+
+  g.strokeStyle = 'rgba(108, 62, 16, 0.16)';
+  g.lineWidth = 2;
+  g.strokeRect(24, 24, c.width - 48, c.height - 48);
+
   carta = c;
   return c;
 }
@@ -104,7 +139,7 @@ export function creaFoglio() {
   const mappa = new THREE.CanvasTexture(cartaCanvas());
   mappa.colorSpace = THREE.SRGBColorSpace;
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-    map: mappa, vertexColors: true, side: THREE.DoubleSide, fog: false,
+    map: mappa, vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false,
   }));
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
@@ -117,20 +152,18 @@ export function creaFoglio() {
 
   return {
     mesh,
-    /** Rettangolo in coordinate camera (vedi rettangoloInCamera), distanza e raggio del rotolo. */
     imposta(r, d, rag) {
       rett = r;
       distanza = d;
       raggio = rag;
     },
-    /** Disegna la carta srotolata per la frazione data (0 = tutta arrotolata in alto, 1 = distesa). */
     apri(frazione) {
       const aperto = Math.max(0, Math.min(1, frazione)) * rett.altezza;
       for (let i = 0; i <= SEGMENTI; i++) {
         const s = (i / SEGMENTI) * rett.altezza;
         const { lungo, fuori } = piegaRotolo(s, aperto, raggio);
         const a = s > aperto ? (s - aperto) / raggio : 0;
-        const luce = 0.86 + 0.14 * Math.cos(a);
+        const luce = s > aperto ? 0.8 + 0.2 * Math.cos(a) : 1.0;
         for (let u = 0; u < 2; u++) {
           const k = (i * 2 + u) * 3;
           posizioni[k] = rett.x + u * rett.larghezza;

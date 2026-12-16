@@ -43,11 +43,13 @@ export function flussoLancio() {
   });
 }
 
-/** Scena spiaggia d'arrivo: si prende la bottiglia, si stappa, la pergamena si srotola e si legge. */
+/** Scena spiaggia d'arrivo: si prende la bottiglia, si stappa, la pergamena si srotola, si legge e si può richiudere o rileggere. */
 export function flussoSpiaggia() {
   return crea('attesa', {
     attesa: { tocca: 'inMano' },
     inMano: { stappa: 'stappata' },
     stappata: { srotola: 'lettura' },
+    lettura: { chiudi: 'chiusa' },
+    chiusa: { rileggi: 'stappata' },
   });
 }

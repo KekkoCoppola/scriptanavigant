@@ -19,16 +19,21 @@ const versione = JSON.parse(
 // Solo ciò che usa docs/js/mondo/. Aggiungere qui un nome prima di usarlo.
 const USATI = [
   'WebGLRenderer', 'WebGLRenderTarget', 'Scene', 'PerspectiveCamera', 'OrthographicCamera',
-  'Group', 'Mesh', 'Object3D',
+  'Group', 'Mesh', 'Object3D', 'InstancedMesh', 'Points',
   'BufferGeometry', 'BufferAttribute', 'Float32BufferAttribute',
   'PlaneGeometry', 'LatheGeometry', 'CylinderGeometry', 'SphereGeometry', 'ConeGeometry',
   'IcosahedronGeometry', 'DodecahedronGeometry', 'TorusGeometry',
-  'MeshStandardMaterial', 'MeshBasicMaterial', 'MeshLambertMaterial', 'ShaderMaterial',
-  'HemisphereLight', 'DirectionalLight', 'AmbientLight',
-  'Color', 'Fog', 'Vector2', 'Vector3', 'Quaternion', 'Euler', 'Matrix4', 'MathUtils',
-  'Raycaster', 'CanvasTexture',
-  'DoubleSide', 'BackSide', 'FrontSide', 'SRGBColorSpace', 'ACESFilmicToneMapping',
-  'LinearFilter', 'RepeatWrapping', 'AdditiveBlending', 'NormalBlending',
+  'MeshStandardMaterial', 'MeshBasicMaterial', 'MeshLambertMaterial', 'MeshDepthMaterial', 'ShaderMaterial', 'PointsMaterial',
+  'HemisphereLight', 'DirectionalLight', 'AmbientLight', 'PCFSoftShadowMap', 'PMREMGenerator', 'RGBADepthPacking',
+  'Color', 'Fog', 'Vector2', 'Vector3', 'Vector4', 'Quaternion', 'Euler', 'Matrix4', 'MathUtils',
+  'Raycaster', 'CanvasTexture', 'DataTexture',
+  'DoubleSide', 'BackSide', 'FrontSide',
+  'SRGBColorSpace', 'LinearSRGBColorSpace', 'NoColorSpace',
+  'ACESFilmicToneMapping', 'NoToneMapping',
+  'LinearFilter', 'LinearMipmapLinearFilter', 'NearestFilter',
+  'RepeatWrapping', 'ClampToEdgeWrapping',
+  'AdditiveBlending', 'NormalBlending',
+  'HalfFloatType', 'UnsignedByteType', 'RGBAFormat',
 ];
 
 const ingresso = `export { ${USATI.join(', ')} } from 'three';\n`;
