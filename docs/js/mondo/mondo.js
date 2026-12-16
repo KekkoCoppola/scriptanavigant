@@ -1,0 +1,383 @@
+// Il mondo 3D: un solo renderer e una sola scena per tutta la visita, dietro all'interfaccia.
+// Le scene di scene3d/ lo comandano con vai, inquadra, sfoca, fps e la bottiglia.
+
+import * as THREE from '../../vendor/three.js';
+import { deveDisegnare, limitaDensita } from './ritmo.js';
+import { creaCielo } from './cielo.js';
+import { creaMare } from './mare.js';
+import { creaSpiaggia } from './spiaggia.js';
+import { creaBottiglia, STRATO_BOTTIGLIA } from './bottiglia.js';
+
+const dir = (x, y, z) => new THREE.Vector3(x, y, z).normalize();
+
+// Preset di luce. I colori sono in sRGB, come nei CSS.
+const LUCI = {
+  giorno: {
+    zenit: '#3a8fd9', orizzonte: '#cdebf5', sole: '#fff3d6', nuvole: '#ffffff', copertura: 0.55,
+    soleDir: dir(0.5, 0.62, -0.6), isolotti: '#3e6b48',
+    profondo: '#0e5d86', basso: '#35c2c0', schiuma: '#ffffff', nebbia: [38, 96],
+    cielo: '#cfe8ff', terra: '#e6cfa2', luceCielo: 1.9, luceSole: 2.6,
+  },
+  tramonto: {
+    zenit: '#36427e', orizzonte: '#f7a971', sole: '#ffb46e', nuvole: '#ffc9a6', copertura: 0.5,
+    soleDir: dir(-0.8, 0.09, -0.6), isolotti: '#3c3f52',
+    profondo: '#26416b', basso: '#4f8f97', schiuma: '#ffe9da', nebbia: [34, 94],
+    cielo: '#f5bd96', terra: '#8e6f5d', luceCielo: 1.5, luceSole: 2.3,
+  },
+  mare: {
+    zenit: '#3d87cf', orizzonte: '#d3ecf4', sole: '#fff0cf', nuvole: '#ffffff', copertura: 0.6,
+    soleDir: dir(-0.35, 0.5, -0.8), isolotti: '#3e6b48',
+    profondo: '#0d5a83', basso: '#2a9fb3', schiuma: '#ffffff', nebbia: [40, 98],
+    cielo: '#cfe8ff', terra: '#6b8fa0', luceCielo: 1.8, luceSole: 2.4,
+  },
+};
+
+const LUOGHI = {
+  partenza: { riva: { lato: -1, fase: 0 }, luce: 'giorno', variante: 'partenza' },
+  arrivo: { riva: { lato: 1, fase: 2 }, luce: 'tramonto', variante: 'arrivo' },
+  mare: { riva: null, luce: 'mare', variante: null },
+};
+
+const SEGUONO = new Set(['volo', 'laterale']); // inquadrature che inseguono la bottiglia
+
+const SFOCATURA = /* glsl */ `
+uniform sampler2D uMappa;
+uniform float uForza;
+uniform vec2 uPasso;
+varying vec2 vUv;
+void main() {
+  vec3 somma = vec3(0.0);
+  float peso = 0.0;
+  for (int x = -3; x <= 3; x++) {
+    for (int y = -3; y <= 3; y++) {
+      vec2 o = vec2(float(x), float(y));
+      float w = exp(-dot(o, o) / 8.0);
+      somma += texture2D(uMappa, vUv + o * uPasso * (0.4 + 1.8 * uForza)).rgb * w;
+      peso += w;
+    }
+  }
+  vec3 c = somma / peso;
+  float vignetta = smoothstep(0.85, 0.25, length(vUv - 0.5));
+  c = mix(c, c * 0.78, uForza * (1.0 - vignetta));
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
+const morbido = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+
+/**
+ * @param {HTMLElement} contenitore elemento a tutto schermo dietro all'interfaccia
+ * @param {{ audio: ReturnType<import('./audio.js').creaAudio> | null }} opzioni
+ */
+export function creaMondo(contenitore, { audio = null } = {}) {
+  const canvas = document.createElement('canvas');
+  const velo = document.createElement('div');
+  velo.className = 'velo';
+  contenitore.append(canvas, velo);
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  let lento = false;
+  renderer.setPixelRatio(limitaDensita(window.devicePixelRatio || 1, lento));
+
+  const scena = new THREE.Scene();
+  scena.fog = new THREE.Fog(0xffffff, 22, 72);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.03, 700);
+  camera.layers.enable(STRATO_BOTTIGLIA);
+
+  const luceCielo = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.8);
+  const luceSole = new THREE.DirectionalLight(0xffffff, 2.5);
+  for (const l of [luceCielo, luceSole]) l.layers.enableAll();
+  scena.add(luceCielo, luceSole, luceSole.target);
+
+  const cielo = creaCielo();
+  const mare = creaMare();
+  const bottiglia = creaBottiglia();
+  scena.add(cielo.gruppo, mare.mesh, bottiglia.gruppo);
+
+  // sfocatura: il mondo (strato 0) disegnato a bassa risoluzione, sfumato, poi la bottiglia nitida sopra
+  const bersaglio = new THREE.WebGLRenderTarget(1, 1);
+  bersaglio.texture.colorSpace = THREE.SRGBColorSpace;
+  const materialeSfocatura = new THREE.ShaderMaterial({
+    uniforms: { uMappa: { value: bersaglio.texture }, uForza: { value: 0 }, uPasso: { value: new THREE.Vector2() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: SFOCATURA,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const scenaSfocatura = new THREE.Scene();
+  scenaSfocatura.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), materialeSfocatura));
+  const cameraPiatta = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let sfocato = false;
+  let forzaSfocatura = 0;
+
+  // --- luoghi -------------------------------------------------------------------------------------
+  const spiagge = {};
+  let spiaggia = null;
+  let luogo = null;
+  let richiesto = null;
+  let luce = LUCI.giorno;
+  let catena = Promise.resolve();
+
+  function applicaLuce(l, nomeLuogo) {
+    luce = l;
+    cielo.imposta(l, nomeLuogo);
+    mare.impostaLuce(l);
+    bottiglia.impostaLuce(l);
+    scena.fog.color.set(l.orizzonte);
+    [scena.fog.near, scena.fog.far] = l.nebbia;
+    luceCielo.color.set(l.cielo);
+    luceCielo.groundColor.set(l.terra);
+    luceCielo.intensity = l.luceCielo;
+    luceSole.color.set(l.sole);
+    luceSole.intensity = l.luceSole;
+    luceSole.position.copy(l.soleDir).multiplyScalar(50);
+    contenitore.style.setProperty('--orizzonte', l.orizzonte);
+    contenitore.style.setProperty('--zenit', l.zenit);
+  }
+
+  function applicaLuogo(nome) {
+    const L = LUOGHI[nome];
+    luogo = nome;
+    for (const s of Object.values(spiagge)) s.gruppo.visible = false;
+    spiaggia = null;
+    if (L.variante) {
+      if (!spiagge[nome]) {
+        spiagge[nome] = creaSpiaggia(L.variante, L.riva, LUCI[L.luce].soleDir);
+        scena.add(spiagge[nome].gruppo);
+      }
+      spiaggia = spiagge[nome];
+      spiaggia.gruppo.visible = true;
+      bottiglia.gruppo.position.copy(spiaggia.ancora);
+      bottiglia.gruppo.rotation.y = L.riva.lato > 0 ? Math.PI : 0;
+    }
+    bottiglia.gruppo.visible = Boolean(spiaggia);
+    mare.impostaRiva(L.riva);
+    applicaLuce(LUCI[L.luce], nome);
+    audio?.ambiente(true);
+  }
+
+  /** Cambia ambientazione con una breve dissolvenza. Si risolve quando il nuovo luogo è visibile. */
+  function vai(nome) {
+    if (!LUOGHI[nome]) throw new Error(`luogo sconosciuto: ${nome}`);
+    if (nome === richiesto) return catena;
+    richiesto = nome;
+    catena = catena.then(async () => {
+      if (luogo !== null) {
+        velo.classList.remove('via');
+        await attendi(320);
+      }
+      applicaLuogo(nome);
+      await attendi(80);
+      velo.classList.add('via');
+    });
+    return catena;
+  }
+
+  // --- inquadrature -------------------------------------------------------------------------------
+  const mira = new THREE.Vector3();
+  const tmp = new THREE.Vector3();
+  let inquadratura = { nome: 'spiaggia', da: null, inizio: 0, durata: 0, risolvi: null };
+
+  function posa(nome, t) {
+    if (nome === 'volo' || nome === 'laterale') {
+      const b = bottiglia.gruppo.position;
+      if (nome === 'volo') return { pos: tmp.set(b.x - 2.4, b.y + 1.3, b.z + 3.2).clone(), mira: b.clone() };
+      return { pos: tmp.set(b.x, b.y + 0.55, b.z + 2.8).clone(), mira: tmp.set(b.x, b.y + 0.12, b.z).clone() };
+    }
+    if (!spiaggia) {
+      // mare aperto
+      return { pos: new THREE.Vector3(0, 1.3, 6), mira: new THREE.Vector3(1.5, 0.9, -20) };
+    }
+    const A = spiaggia.ancora;
+    const l = spiaggia.riva.lato;
+    // la camera guarda la bottiglia e, dietro, la riva in diagonale e il mare (circa 22° verso il largo)
+    const pos = new THREE.Vector3(A.x + l * 0.4, A.y + 0.5, A.z + 1.05);
+    const m = new THREE.Vector3(A.x - l * 0.95, A.y + 0.05, A.z - 2.2);
+    if (nome === 'mano') {
+      pos.y += 0.08;
+      m.y += 0.45;
+    }
+    // respiro di una camera tenuta a mano
+    pos.x += 0.008 * Math.sin(t * 0.37);
+    pos.y += 0.01 * Math.sin(t * 0.61);
+    return { pos, mira: m };
+  }
+
+  /** Porta la camera su un'inquadratura; con durataMs > 0 ci arriva con un movimento morbido. */
+  function inquadra(nome, durataMs = 0) {
+    inquadratura.risolvi?.();
+    return new Promise((risolvi) => {
+      inquadratura = {
+        nome,
+        da: durataMs > 0 ? { pos: camera.position.clone(), mira: mira.clone() } : null,
+        inizio: performance.now(),
+        durata: durataMs,
+        risolvi: durataMs > 0 ? risolvi : null,
+      };
+      if (!durataMs) risolvi();
+    });
+  }
+
+  function aggiornaCamera(ora, t, dt) {
+    const voluta = posa(inquadratura.nome, t);
+    if (inquadratura.da) {
+      const p = Math.min(1, (ora - inquadratura.inizio) / inquadratura.durata);
+      const e = morbido(p);
+      camera.position.lerpVectors(inquadratura.da.pos, voluta.pos, e);
+      mira.lerpVectors(inquadratura.da.mira, voluta.mira, e);
+      if (p >= 1) {
+        inquadratura.da = null;
+        inquadratura.risolvi?.();
+        inquadratura.risolvi = null;
+      }
+    } else if (SEGUONO.has(inquadratura.nome)) {
+      const k = 1 - Math.exp(-dt * 3);
+      camera.position.lerp(voluta.pos, k);
+      mira.lerp(voluta.mira, k);
+    } else {
+      camera.position.copy(voluta.pos);
+      mira.copy(voluta.mira);
+    }
+    camera.lookAt(mira);
+  }
+
+  // --- dimensioni e densità -----------------------------------------------------------------------
+  function ridimensiona() {
+    const w = contenitore.clientWidth || window.innerWidth;
+    const h = contenitore.clientHeight || window.innerHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // in verticale serve un campo più ampio, altrimenti spiaggia e mare non entrano insieme
+    camera.fov = w >= h ? 50 : Math.min(72, 50 + (1 - w / h) * 32);
+    camera.updateProjectionMatrix();
+    const pr = renderer.getPixelRatio();
+    bersaglio.setSize(Math.max(1, Math.round((w * pr) / 3)), Math.max(1, Math.round((h * pr) / 3)));
+    materialeSfocatura.uniforms.uPasso.value.set(1 / bersaglio.width, 1 / bersaglio.height);
+  }
+  const osservatore = new ResizeObserver(ridimensiona);
+  osservatore.observe(contenitore);
+  ridimensiona();
+
+  let lenti = 0;
+  function controllaLentezza(intervallo) {
+    if (lento || intervallo > 250) return; // pause lunghe (scheda in secondo piano): non contano
+    if (intervallo > (1000 / fpsVoluti) * 1.45) lenti++;
+    else lenti = Math.max(0, lenti - 1);
+    if (lenti > 90) {
+      lento = true;
+      renderer.setPixelRatio(limitaDensita(window.devicePixelRatio || 1, true));
+      ridimensiona();
+    }
+  }
+
+  // --- ciclo di disegno -----------------------------------------------------------------------------
+  let fpsVoluti = 60;
+  let ultimo = 0;
+  let id = 0;
+  let vivo = true;
+  const inizio = performance.now();
+
+  function disegna() {
+    if (forzaSfocatura > 0.001) {
+      camera.layers.set(0);
+      renderer.setRenderTarget(bersaglio);
+      renderer.render(scena, camera);
+      renderer.setRenderTarget(null);
+      materialeSfocatura.uniforms.uForza.value = forzaSfocatura;
+      renderer.render(scenaSfocatura, cameraPiatta);
+      camera.layers.set(STRATO_BOTTIGLIA);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(scena, camera);
+      renderer.autoClear = true;
+      camera.layers.enable(0);
+    } else {
+      renderer.render(scena, camera);
+    }
+  }
+
+  function ciclo(ora) {
+    id = requestAnimationFrame(ciclo);
+    if (!deveDisegnare(ora, ultimo, fpsVoluti)) return;
+    const dt = ultimo ? Math.min(0.1, (ora - ultimo) / 1000) : 1 / fpsVoluti;
+    if (ultimo) controllaLentezza(ora - ultimo);
+    ultimo = ora;
+    const t = (ora - inizio) / 1000;
+
+    forzaSfocatura += ((sfocato ? 1 : 0) - forzaSfocatura) * Math.min(1, dt * 7);
+    if (!sfocato && forzaSfocatura < 0.01) forzaSfocatura = 0;
+
+    aggiornaCamera(ora, t, dt);
+    cielo.aggiorna(t, camera);
+    mare.aggiorna(t, camera);
+    spiaggia?.aggiorna(t);
+    camera.updateMatrixWorld();
+    bottiglia.aggiorna(t, camera, luce.soleDir);
+    disegna();
+  }
+
+  function avvia() {
+    if (!id && vivo && !document.hidden) {
+      ultimo = 0;
+      id = requestAnimationFrame(ciclo);
+    }
+  }
+  function ferma() {
+    cancelAnimationFrame(id);
+    id = 0;
+  }
+  // scheda nascosta o telefono bloccato: niente disegno e niente suono
+  function suVisibilita() {
+    if (document.hidden) {
+      ferma();
+      audio?.sospendi();
+    } else {
+      avvia();
+      audio?.riprendi();
+    }
+  }
+  document.addEventListener('visibilitychange', suVisibilita);
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+
+  applicaLuce(luce, 'mare');
+  avvia();
+
+  const proiettato = new THREE.Vector3();
+
+  return {
+    canvas,
+    camera,
+    bottiglia,
+    audio,
+    vai,
+    inquadra,
+    /** Sfoca il mondo lasciando nitida la bottiglia. */
+    sfoca(attivo) {
+      sfocato = Boolean(attivo);
+    },
+    fps(n) {
+      fpsVoluti = n === 30 ? 30 : 60;
+    },
+    /** Posizione sullo schermo (pixel CSS) di un punto del mondo. */
+    inSchermo(punto) {
+      proiettato.copy(punto).project(camera);
+      return {
+        x: ((proiettato.x + 1) / 2) * canvas.clientWidth,
+        y: ((1 - proiettato.y) / 2) * canvas.clientHeight,
+        davanti: proiettato.z < 1,
+      };
+    },
+    distruggi() {
+      vivo = false;
+      ferma();
+      document.removeEventListener('visibilitychange', suVisibilita);
+      osservatore.disconnect();
+      audio?.ambiente(false);
+      renderer.dispose();
+      canvas.remove();
+      velo.remove();
+    },
+  };
+}

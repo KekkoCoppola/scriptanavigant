@@ -1,0 +1,136 @@
+/* Mondo 3D: il canvas fisso dietro l'interfaccia. Attivo solo con la classe .con-mondo sul body. */
+
+#mondo { display: none; }
+
+.con-mondo {
+  background: #cdebf5;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.con-mondo #mondo {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+#mondo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+/* Copre il mondo all'avvio e nei cambi di luogo */
+#mondo .velo {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--zenit, #3a8fd9), var(--orizzonte, #cdebf5) 70%);
+  opacity: 1;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+#mondo .velo.via { opacity: 0; }
+
+/* Le scene 3D stanno sopra il canvas, lasciando passare i tocchi dove non c'è interfaccia */
+.con-mondo main#scena.su-mondo {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  max-width: none;
+  margin: 0;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: none;
+  overflow-y: auto;
+}
+.con-mondo main#scena.su-mondo > * { pointer-events: auto; }
+
+/* Le scene semplici non ancora rifatte in 3D: un pannello leggibile sopra il mondo */
+.con-mondo main#scena.in-pannello {
+  position: relative;
+  z-index: 1;
+  margin: calc(4.25rem + env(safe-area-inset-top)) auto 1rem;
+  width: min(100% - 2rem, 36rem);
+}
+
+.pannello-mondo,
+.con-mondo main#scena.in-pannello {
+  --testo: #1d2a33;
+  --accento: #1f5f7a;
+  --tenue: #5b6b74;
+  --errore: #9b1c1c;
+  color: var(--testo);
+  background: rgba(251, 246, 234, 0.95);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  box-shadow: 0 12px 40px rgba(16, 40, 56, 0.28);
+}
+.pannello-mondo {
+  width: min(100%, 34rem);
+  margin: auto 0;
+  animation: comparsa 0.35s ease-out;
+}
+
+.avviso-mondo {
+  margin: auto 0;
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.invito {
+  margin-bottom: 1.5rem;
+  text-align: center;
+  animation: comparsa 0.6s ease-out;
+}
+.invito p {
+  margin: 0 0 0.5rem;
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.invito button {
+  color: #1d2a33;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.invito[hidden] { display: none; }
+
+/* Pulsante audio, in alto a destra */
+.audio {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: 0.75rem;
+  z-index: 2;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  color: #1d2a33;
+  background: rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+}
+.audio svg { width: 1.4rem; height: 1.4rem; }
+.con-mondo .demo { top: auto; bottom: 0; }
+
+.solo-lettori {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* In orizzontale la bottiglia sta in basso al centro: l'invito va di lato */
+@media (orientation: landscape) {
+  .invito { align-self: flex-end; margin-right: 4vw; }
+}

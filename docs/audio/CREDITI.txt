@@ -1,0 +1,13 @@
+Suoni di ScriptaNavigant (convertiti in AAC/m4a per il web)
+
+onde.m4a
+  Origine: "alkaibeach" di jasinski, freesound.org, suono 18363.
+  Licenza: CC0 (pubblico dominio).
+
+gabbiano-1.m4a, gabbiano-2.m4a, gabbiano-3.m4a
+  Origine: DA CONFERMARE.
+  Licenza: DA CONFERMARE prima della pubblicazione.
+
+splash.m4a
+  Origine: DA CONFERMARE (file splash2.wav).
+  Licenza: DA CONFERMARE prima della pubblicazione.

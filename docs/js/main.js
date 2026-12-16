@@ -7,11 +7,14 @@ import * as lancio from './scene/lancio.js';
 import * as viaggio from './scene/viaggio.js';
 import * as spiaggia from './scene/spiaggia.js';
 import * as errore from './scene/errore.js';
+import { supportaMondo } from './mondo/supporto.js';
 
-const SCENE = { caricamento, pergamena, lancio, viaggio, spiaggia, errore };
+// Scene semplici: sempre disponibili, usate senza WebGL2, con "riduci movimento" o con ?semplice.
+let SCENE = { caricamento, pergamena, lancio, viaggio, spiaggia, errore };
 const contenitore = document.getElementById('scena');
 let smontaAttuale = null;
 let scenaAttuale = null;
+let mondo = null;
 
 /** Smonta la scena corrente e monta quella richiesta. */
 function mostra(nome, contesto = {}, azioni = {}) {
@@ -21,9 +24,22 @@ function mostra(nome, contesto = {}, azioni = {}) {
   contenitore.replaceChildren();
   contenitore.focus({ preventScroll: true });
   scenaAttuale = nome;
+  if (mondo) {
+    const sulMondo = Boolean(SCENE[nome].sulMondo);
+    contenitore.classList.toggle('su-mondo', sulMondo);
+    contenitore.classList.toggle('in-pannello', !sulMondo);
+    if (!sulMondo) {
+      // scene non ancora rifatte in 3D: il luogo giusto, sfocato, dietro al pannello
+      mondo.vai(nome === 'spiaggia' ? 'arrivo' : 'mare');
+      if (nome === 'spiaggia') mondo.bottiglia.assetto('insabbiata');
+      mondo.inquadra('spiaggia');
+      mondo.sfoca(true);
+      mondo.fps(30);
+    }
+  }
   const completo = {
     viaggio: 0, partenza: null, arrivo: null, progresso: 0,
-    messaggio: null, precedenti: [], errore: null, ...contesto,
+    messaggio: null, precedenti: [], errore: null, ...contesto, mondo,
   };
   const nulla = () => {};
   smontaAttuale = SCENE[nome].monta(contenitore, completo, {
@@ -35,6 +51,74 @@ function mostra(nome, contesto = {}, azioni = {}) {
 // --- avvio --------------------------------------------------------------------
 
 const parametri = new URLSearchParams(location.search);
+
+if (!parametri.has('semplice') && supportaMondo(window)) {
+  try {
+    mondo = await preparaMondo();
+  } catch (e) {
+    console.error(e); // senza mondo restano le scene semplici
+    mondo = null;
+  }
+}
+
+/** Carica Three.js e le scene 3D, crea il mondo una volta sola. */
+async function preparaMondo() {
+  const [{ creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d] = await Promise.all([
+    import('./mondo/mondo.js'),
+    import('./mondo/audio.js'),
+    import('./scene3d/caricamento.js'),
+    import('./scene3d/errore.js'),
+    import('./scene3d/pergamena.js'),
+  ]);
+  const audio = creaAudio('audio/');
+  const creato = creaMondo(document.getElementById('mondo'), { audio });
+  document.body.classList.add('con-mondo');
+  SCENE = { ...SCENE, caricamento: caricamento3d, errore: errore3d, pergamena: pergamena3d };
+  // il browser concede il suono solo dopo un gesto: ogni tocco o tasto prova a sbloccarlo
+  const sblocca = () => { audio.sblocca().catch(() => {}); };
+  document.addEventListener('pointerup', sblocca, true);
+  document.addEventListener('keydown', sblocca, true);
+  creaPulsanteAudio(audio);
+  return creato;
+}
+
+function creaPulsanteAudio(audio) {
+  const pulsante = document.createElement('button');
+  pulsante.type = 'button';
+  pulsante.className = 'audio';
+  pulsante.setAttribute('aria-label', 'Silenzia i suoni');
+  const aggiorna = () => {
+    const muto = audio.muto();
+    pulsante.setAttribute('aria-pressed', String(muto));
+    pulsante.replaceChildren(iconaAudio(muto));
+  };
+  pulsante.addEventListener('click', () => {
+    audio.impostaMuto(!audio.muto());
+    aggiorna();
+  });
+  aggiorna();
+  document.body.append(pulsante);
+}
+
+function iconaAudio(muto) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const tratti = ['M4 9h4l5-4v14l-5-4H4z'];
+  tratti.push(...(muto ? ['M16 9l5 6', 'M21 9l-5 6'] : ['M16 8.5a5 5 0 0 1 0 7', 'M18.5 6a8.5 8.5 0 0 1 0 12']));
+  for (const d of tratti) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', d.startsWith('M4') ? 'currentColor' : 'none');
+    p.setAttribute('stroke', 'currentColor');
+    p.setAttribute('stroke-width', '2');
+    p.setAttribute('stroke-linecap', 'round');
+    p.setAttribute('stroke-linejoin', 'round');
+    svg.append(p);
+  }
+  return svg;
+}
 
 if (parametri.has('demo')) {
   // Modalità demo: non carica nemmeno il modulo che parla con Firestore.

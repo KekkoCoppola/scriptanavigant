@@ -2,7 +2,7 @@
 // contesto.errore.tipo: 'mancante' | 'non-valido' | 'rete' | 'servizio'
 // azioni.avanti(): riprova (solo per rete e servizio)
 
-const TESTI = {
+export const TESTI = {
   'mancante': {
     titolo: 'Manca il codice della bottiglia',
     testo: 'Apri il link avvicinando il telefono al tag della bomboniera.',
