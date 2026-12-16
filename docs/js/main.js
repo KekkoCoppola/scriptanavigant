@@ -1,0 +1,211 @@
+// Avvio e cambio scena. Collega stato (puro), dati (Firestore) e scene (grafica).
+
+import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA } from './stato.js';
+import * as caricamento from './scene/caricamento.js';
+import * as pergamena from './scene/pergamena.js';
+import * as lancio from './scene/lancio.js';
+import * as viaggio from './scene/viaggio.js';
+import * as spiaggia from './scene/spiaggia.js';
+import * as errore from './scene/errore.js';
+
+const SCENE = { caricamento, pergamena, lancio, viaggio, spiaggia, errore };
+const contenitore = document.getElementById('scena');
+let smontaAttuale = null;
+let scenaAttuale = null;
+
+/** Smonta la scena corrente e monta quella richiesta. */
+function mostra(nome, contesto = {}, azioni = {}) {
+  if (smontaAttuale) {
+    try { smontaAttuale(); } catch (e) { console.error(e); }
+  }
+  contenitore.replaceChildren();
+  contenitore.focus({ preventScroll: true });
+  scenaAttuale = nome;
+  const completo = {
+    viaggio: 0, partenza: null, arrivo: null, progresso: 0,
+    messaggio: null, precedenti: [], errore: null, ...contesto,
+  };
+  const nulla = () => {};
+  smontaAttuale = SCENE[nome].monta(contenitore, completo, {
+    lancia: async () => {}, apriMessaggio: async () => completo.messaggio,
+    nuovoMessaggio: nulla, avanti: nulla, salvaBozza: nulla, ...azioni,
+  }) ?? null;
+}
+
+// --- avvio --------------------------------------------------------------------
+
+const parametri = new URLSearchParams(location.search);
+
+if (parametri.has('demo')) {
+  // Modalità demo: non carica nemmeno il modulo che parla con Firestore.
+  const demo = await import('./demo.js');
+  demo.avvia(mostra, parametri);
+} else {
+  await avvia(parametri.get('b'));
+}
+
+async function avvia(codice) {
+  if (!codice) return mostra('errore', { errore: { tipo: 'mancante' } });
+  if (!codiceValido(codice)) return mostra('errore', { errore: { tipo: 'non-valido' } });
+
+  let dati;
+  try {
+    dati = await import('./dati.js');
+  } catch (e) {
+    console.error(e);
+    return mostra('errore', { errore: { tipo: navigator.onLine === false ? 'rete' : 'servizio' } },
+      { avanti: () => location.reload() });
+  }
+
+  let bottiglia = null;
+  let timer = null;
+  let generazione = 0; // scarta i risultati di caricamenti superati da uno più recente
+
+  // --- bozza: il testo scritto non si perde mai ---------------------------------
+  const chiaveBozza = `scriptanavigant:bozza:${codice}`;
+  let bozzaInMemoria = '';
+  const leggiBozza = () => {
+    try { return sessionStorage.getItem(chiaveBozza) ?? bozzaInMemoria; } catch { return bozzaInMemoria; }
+  };
+  const salvaBozza = (testo) => {
+    bozzaInMemoria = testo;
+    try {
+      if (testo) sessionStorage.setItem(chiaveBozza, testo);
+      else sessionStorage.removeItem(chiaveBozza);
+    } catch { /* sessionStorage non disponibile: resta la copia in memoria */ }
+  };
+
+  const programma = (ms) => {
+    clearTimeout(timer);
+    // setTimeout non regge attese lunghe: al massimo un'ora, poi si ricontrolla.
+    timer = setTimeout(() => carica({ silenzioso: true }), Math.min(Math.max(ms, 0), 3_600_000));
+  };
+
+  function mostraErrore(e) {
+    console.error(e);
+    clearTimeout(timer);
+    mostra('errore', { errore: { tipo: e?.tipo === 'rete' ? 'rete' : 'servizio' } }, { avanti: () => carica() });
+  }
+
+  async function carica({ silenzioso = false, avviso = null } = {}) {
+    const mia = ++generazione;
+    clearTimeout(timer);
+    if (!silenzioso) mostra('caricamento');
+
+    let letta;
+    try {
+      letta = await dati.leggiBottiglia(codice);
+    } catch (e) {
+      if (mia === generazione) mostraErrore(e);
+      return;
+    }
+    if (mia !== generazione) return;
+    if (!letta) return mostra('errore', { errore: { tipo: 'non-valido' } });
+
+    // Sulla pergamena non si interrompe chi sta scrivendo, se nulla è cambiato.
+    const invariata = bottiglia && letta.viaggio === bottiglia.viaggio;
+    bottiglia = letta;
+    if (silenzioso && scenaAttuale === 'pergamena' && invariata) return;
+
+    let stato;
+    try {
+      stato = calcolaStato(bottiglia, Date.now());
+    } catch (e) {
+      return mostraErrore(e);
+    }
+    if (stato.scena === 'pergamena') return mostraPergamena(avviso);
+    if (stato.scena === 'viaggio') return mostraViaggio(stato, avviso);
+    return mostraSpiaggia(stato, mia);
+  }
+
+  function mostraPergamena(avviso = null) {
+    clearTimeout(timer);
+    mostra('pergamena', { viaggio: bottiglia.viaggio, errore: avviso, bozza: leggiBozza() }, {
+      salvaBozza,
+      lancia,
+      avanti: () => carica(), // "torna alla spiaggia" quando si sta scrivendo un nuovo messaggio
+    });
+  }
+
+  async function lancia(testo) {
+    if (typeof testo !== 'string' || !testo.trim()) throw new Error('Scrivi qualcosa prima di lanciare la bottiglia.');
+    if (testo.length > LUNGHEZZA_MASSIMA) throw new Error(`Il messaggio può avere al massimo ${LUNGHEZZA_MASSIMA} caratteri.`);
+    salvaBozza(testo);
+    const viaggioAttuale = bottiglia.viaggio;
+    try {
+      await dati.lancia(codice, viaggioAttuale, testo);
+    } catch (e) {
+      if (e.tipo === 'rete') throw new Error('Non sei connesso a internet. Il testo è al sicuro: riprova quando torna la connessione.');
+      if (e.tipo === 'permesso') {
+        // Probabilmente qualcun altro ha lanciato la bottiglia un attimo prima.
+        let attuale = null;
+        try { attuale = await dati.leggiBottiglia(codice); } catch { /* resta null */ }
+        if (attuale && attuale.viaggio !== viaggioAttuale) {
+          carica({ avviso: 'La bottiglia è già partita: qualcuno l\'ha lanciata poco fa. Il tuo testo resta salvato su questo telefono finché non chiudi la pagina.' });
+          return;
+        }
+        throw new Error('La bottiglia non può partire adesso. Il testo è al sicuro: ricarica la pagina e riprova.');
+      }
+      console.error(e);
+      throw new Error('Il servizio non risponde. Il testo è al sicuro: riprova tra poco.');
+    }
+    // Scrittura confermata dal server: solo ora parte l'animazione del lancio.
+    salvaBozza('');
+    generazione++;
+    mostra('lancio', { viaggio: viaggioAttuale + 1 }, { avanti: () => carica() });
+  }
+
+  function mostraViaggio(stato, avviso = null) {
+    mostra('viaggio', {
+      viaggio: bottiglia.viaggio, partenza: bottiglia.partenza,
+      arrivo: stato.arrivo, progresso: stato.progresso, errore: avviso,
+    });
+    programma(stato.arrivo.getTime() - Date.now() + 500);
+  }
+
+  async function mostraSpiaggia(stato, mia) {
+    const n = bottiglia.viaggio;
+    let messaggio;
+    try {
+      messaggio = await dati.leggiMessaggio(codice, n);
+    } catch (e) {
+      if (mia !== generazione) return;
+      if (e.tipo === 'permesso') {
+        // L'orologio del telefono è avanti: per il server la bottiglia è ancora in mare.
+        mostra('viaggio', {
+          viaggio: n, partenza: bottiglia.partenza, arrivo: stato.arrivo, progresso: 0.999,
+        });
+        programma(30_000);
+        return;
+      }
+      return mostraErrore(e);
+    }
+
+    const numeri = Array.from({ length: n - 1 }, (_, i) => n - 1 - i); // dal più recente
+    const esiti = await Promise.allSettled(numeri.map((i) => dati.leggiMessaggio(codice, i)));
+    if (mia !== generazione) return;
+    const precedenti = esiti.filter((e) => e.status === 'fulfilled' && e.value).map((e) => e.value);
+    const mancanti = esiti.some((e) => e.status === 'rejected');
+
+    clearTimeout(timer);
+    mostra('spiaggia', {
+      viaggio: n, partenza: bottiglia.partenza, arrivo: stato.arrivo, progresso: 1,
+      messaggio, precedenti,
+      errore: mancanti ? 'Alcuni messaggi dei viaggi precedenti non sono stati caricati. Riprova più tardi.' : null,
+    }, {
+      apriMessaggio: async () => messaggio,
+      nuovoMessaggio: () => mostraPergamena(),
+    });
+  }
+
+  // Ricalcola lo stato quando la pagina torna visibile.
+  const ricontrolla = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (scenaAttuale === 'lancio' || scenaAttuale === 'caricamento') return;
+    carica({ silenzioso: scenaAttuale !== 'errore' });
+  };
+  document.addEventListener('visibilitychange', ricontrolla);
+  window.addEventListener('pageshow', (ev) => { if (ev.persisted) ricontrolla(); });
+
+  await carica();
+}
