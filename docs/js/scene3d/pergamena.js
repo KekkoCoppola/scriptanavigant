@@ -1,23 +1,21 @@
-// Scena 3D: pergamena. La bottiglia aperta è infilata nella sabbia; toccandola sale in mano e il
-// mondo si sfoca; si sfila la pergamena trascinandola in su, si srotola e diventa il foglio su cui
-// scrivere. "Conferma" la riarrotola e salva subito: se fallisce si riapre col testo intatto.
-// contesto: viaggio, errore (avviso testuale), bozza, mondo
-// azioni:   lancia(testo) -> Promise (rifiutata con Error leggibile), salvaBozza(testo), avanti()
+// Scena 3D: pergamena. Niente pulsanti nei minigiochi: testo guida + segno grafico dopo 2 s.
+// Si tocca la bottiglia nella sabbia, poi si trascina su la pergamena 1:1 col dito fino al collo
+// (altri movimenti non valgono; se si lascia prima torna a 0). Poi si scrive sul foglio.
 
+import * as THREE from '../../vendor/three.js';
 import { flussoPergamena } from '../mondo/flussi.js';
-import { progressoTrascinamento } from '../mondo/gioco.js';
-import { trascina } from '../mondo/gesti.js';
+import { creaAptica } from '../mondo/aptica.js';
 import { creaFoglio, cartaImmagine } from '../mondo/foglio.js';
 import { NOTA_PRIVACY } from '../scene/pergamena.js';
 import { SFILATA_PERGAMENA as SFILATA } from '../mondo/bottiglia.js';
 import {
-  creaAnimatore, rettangoloFoglio as misura, srotolaVersoFoglio, DISTANZA_FOGLIO as DISTANZA, RAGGIO_ROTOLO as RAGGIO,
-  liscio,
+  creaAnimatore, creaGuidaGesto, pixelPerDistanzaInMano, rettangoloFoglio as misura,
+  srotolaVersoFoglio, trascinaDirezione, DISTANZA_FOGLIO as DISTANZA, RAGGIO_ROTOLO as RAGGIO, liscio,
 } from './comune.js';
 
 export const sulMondo = true;
 
-const MASSIMO = 2000; // uguale a LUNGHEZZA_MASSIMA in stato.js e al limite delle regole
+const MASSIMO = 2000;
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function monta(contenitore, contesto, azioni) {
@@ -25,10 +23,11 @@ export function monta(contenitore, contesto, azioni) {
   const bottiglia = mondo.bottiglia;
   const camera = mondo.camera;
   const flusso = flussoPergamena(contesto);
+  const aptica = creaAptica();
   const stacchi = [];
   let attivo = true;
 
-  mondo.vai(contesto.viaggio > 0 ? 'arrivo' : 'partenza');
+  const partenzaVai = mondo.vai(contesto.viaggio > 0 ? 'arrivo' : 'partenza');
   bottiglia.assetto('aperta');
   bottiglia.rimettiPergamena();
   mondo.fps(60);
@@ -40,31 +39,21 @@ export function monta(contenitore, contesto, azioni) {
   titolo.className = 'solo-lettori';
   titolo.textContent = contesto.viaggio > 0 ? 'Un nuovo messaggio' : 'Scrivi il tuo messaggio';
 
-  // superficie a tutto schermo per trascinare la pergamena
   const superficie = document.createElement('div');
   superficie.className = 'superficie';
   superficie.hidden = true;
 
-  // suggerimento con il pulsante che fa la stessa cosa del gesto
-  const guida = document.createElement('div');
-  guida.className = 'invito';
-  guida.hidden = true;
-  const guidaTesto = document.createElement('p');
-  const guidaPulsante = document.createElement('button');
-  guidaPulsante.type = 'button';
-  guida.append(guidaTesto, guidaPulsante);
-  let azioneGuida = null;
-  guidaPulsante.addEventListener('click', () => azioneGuida?.());
+  const guida = creaGuidaGesto(contenitore);
+  let tornaFuori = null;
   if (contesto.viaggio > 0) {
-    const torna = document.createElement('button');
-    torna.type = 'button';
-    torna.className = 'secondario';
-    torna.textContent = 'Torna alla spiaggia';
-    torna.addEventListener('click', () => azioni.avanti());
-    guida.append(torna);
+    tornaFuori = document.createElement('button');
+    tornaFuori.type = 'button';
+    tornaFuori.className = 'secondario torna-galleggiante';
+    tornaFuori.textContent = 'Torna alla spiaggia';
+    tornaFuori.addEventListener('click', () => azioni.avanti());
+    guida.barra.append(tornaFuori);
   }
 
-  // il foglio: campo di testo vero, con l'aspetto della carta
   const foglio = document.createElement('form');
   foglio.className = 'foglio';
   foglio.noValidate = true;
@@ -74,6 +63,7 @@ export function monta(contenitore, contesto, azioni) {
   etichetta.textContent = 'Il tuo messaggio';
   const testo = document.createElement('textarea');
   testo.id = 'testo-messaggio';
+  testo.rows = 5;
   testo.maxLength = MASSIMO;
   testo.value = (contesto.bozza ?? '').slice(0, MASSIMO);
   testo.setAttribute('aria-describedby', 'contatore nota-privacy');
@@ -85,58 +75,68 @@ export function monta(contenitore, contesto, azioni) {
   avviso.className = 'errore';
   avviso.setAttribute('role', 'alert');
   avviso.textContent = contesto.errore ?? '';
+  const azioniRiga = document.createElement('div');
+  azioniRiga.className = 'azioni';
   const conferma = document.createElement('button');
   conferma.type = 'submit';
   conferma.textContent = 'Conferma';
-  const nota = document.createElement('p');
-  nota.id = 'nota-privacy';
-  nota.className = 'nota';
-  nota.textContent = NOTA_PRIVACY;
-  foglio.append(etichetta, testo, contatore, avviso, conferma);
+  azioniRiga.append(conferma);
   if (contesto.viaggio > 0) {
     const torna = document.createElement('button');
     torna.type = 'button';
     torna.className = 'secondario';
     torna.textContent = 'Torna alla spiaggia';
     torna.addEventListener('click', () => azioni.avanti());
-    foglio.append(torna);
+    azioniRiga.append(torna);
   }
-  foglio.append(nota);
+  const nota = document.createElement('p');
+  nota.id = 'nota-privacy';
+  nota.className = 'nota';
+  nota.textContent = NOTA_PRIVACY;
+  foglio.append(etichetta, testo, contatore, avviso, azioniRiga, nota);
 
   const stato = document.createElement('p');
   stato.className = 'avviso-mondo stato-pergamena';
   stato.setAttribute('role', 'status');
 
-  contenitore.append(titolo, superficie, guida, foglio, stato);
+  contenitore.append(titolo, superficie, foglio, stato);
+
+  function adattaAltezza() {
+    testo.style.height = 'auto';
+    const stile = getComputedStyle(testo);
+    const riga = parseFloat(stile.lineHeight) || 28;
+    const pad = (parseFloat(stile.paddingTop) || 0) + (parseFloat(stile.paddingBottom) || 0);
+    const minimo = Math.ceil(riga * 5 + pad);
+    const maxFoglio = parseFloat(getComputedStyle(foglio).maxHeight) || window.innerHeight * 0.78;
+    const fisso = Math.max(0, foglio.offsetHeight - testo.offsetHeight);
+    const massimo = Math.max(minimo, Math.floor(maxFoglio - fisso));
+    const naturale = Math.max(minimo, testo.scrollHeight);
+    testo.style.height = `${Math.min(naturale, massimo)}px`;
+    testo.style.overflowY = naturale > massimo ? 'auto' : 'hidden';
+  }
 
   const aggiornaContatore = () => {
     contatore.textContent = `${testo.value.length} / ${MASSIMO} caratteri`;
     conferma.disabled = flusso.stato !== 'scrittura' || testo.value.trim() === '';
   };
   aggiornaContatore();
+  adattaAltezza();
   testo.addEventListener('input', () => {
     azioni.salvaBozza(testo.value);
     if (avviso.textContent) avviso.textContent = '';
     aggiornaContatore();
+    adattaAltezza();
   });
 
-  function mostraGuida(frase, pulsante, azione) {
-    guidaTesto.textContent = frase;
-    guidaPulsante.textContent = pulsante;
-    azioneGuida = azione;
-    guida.hidden = false;
-  }
-  function nascondiGuida() {
-    guida.hidden = true;
-    azioneGuida = null;
-  }
-
-  // --- tastiera del telefono: la scena occupa solo la parte visibile sopra la tastiera ---------------
+  // --- tastiera del telefono: adatta solo il limite verticale del foglio senza spostare la UI ----
   const vista = window.visualViewport;
   function adattaAllaVista() {
-    contenitore.style.top = `${vista.offsetTop}px`;
-    contenitore.style.height = `${vista.height}px`;
-    contenitore.style.bottom = 'auto';
+    if (vista) {
+      const sopra = foglio.offsetTop || 60;
+      const disponibile = Math.max(220, Math.floor(vista.height + vista.offsetTop - sopra - 12));
+      foglio.style.setProperty('--altezza-foglio', `${disponibile}px`);
+    }
+    adattaAltezza();
   }
   if (vista) {
     vista.addEventListener('resize', adattaAllaVista);
@@ -145,76 +145,108 @@ export function monta(contenitore, contesto, azioni) {
   }
   testo.addEventListener('focus', () => {
     setTimeout(() => {
-      if (attivo) testo.scrollIntoView({ block: 'nearest' });
+      if (attivo) adattaAllaVista();
     }, 350);
   });
 
-  // --- foglio 3D ------------------------------------------------------------------------------------
   const foglio3d = creaFoglio();
   camera.add(foglio3d.mesh);
-
   const rettangoloFoglio = () => misura(mondo, foglio);
 
-  // --- 1. attesa: la bottiglia nella sabbia ----------------------------------------------------------
-  let timerInvito = 0;
+  // Calcola posizione e inclinazione sullo schermo lungo l'asse della pergamena
+  const pBase = new THREE.Vector3();
+  const pPunta = new THREE.Vector3();
+  function orientamentoAsse() {
+    bottiglia.corpo.updateMatrixWorld(true);
+    bottiglia.pergamena.localToWorld(pBase.set(0, 0, 0));
+    bottiglia.pergamena.localToWorld(pPunta.set(0, 0.25, 0));
+    const a = mondo.inSchermo(pBase);
+    const b = mondo.inSchermo(pPunta);
+    const angoloRad = Math.atan2(b.x - a.x, -(b.y - a.y));
+    return { x: a.x, y: Math.max(140, a.y - 20), angoloRad };
+  }
+
+  // --- 1. attesa: tocca la bottiglia nella sabbia --------------------------------------------------
+  let timerLuccichio = 0;
   function tocco(ev) {
     if (flusso.stato !== 'attesa') return;
     const p = mondo.inSchermo(bottiglia.centro());
-    const raggio = Math.max(60, Math.min(window.innerWidth, window.innerHeight) * 0.12);
+    const raggio = Math.max(70, Math.min(window.innerWidth, window.innerHeight) * 0.14);
     if (p.davanti && Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < raggio) prendi();
   }
   mondo.canvas.addEventListener('pointerup', tocco);
 
-  async function prendi() {
-    if (!flusso.invia('tocca')) return;
-    clearTimeout(timerInvito);
+  async function sollevaDallaSabbia() {
+    aptica.sabbia();
+    mondo.audio?.sabbia();
     bottiglia.luccichio(false);
-    nascondiGuida();
+    guida.nascondi();
     mondo.sfoca(true);
     mondo.inquadra('mano', 750);
     await anima(750, (p) => { bottiglia.mano.peso = p; });
+  }
+
+  async function prendi() {
+    if (!flusso.invia('tocca')) return;
+    clearTimeout(timerLuccichio);
+    await sollevaDallaSabbia();
     if (attivo) inMano();
   }
 
-  // --- 2. in mano: si sfila la pergamena --------------------------------------------------------------
+  // --- 2. in mano: trascinamento stretto verso l'alto (1:1 col dito) -------------------------------
   let sfilata = 0;
-  const altezzaSfilata = () => 0.1 + SFILATA * sfilata;
+  let staccaGesto = null;
+
   function inMano() {
-    mostraGuida('Trascina in su la pergamena', 'Sfila la pergamena', () => sfila());
+    const asse = orientamentoAsse();
+    guida.mostra('Trascina in su la pergamena', 'su', {
+      attesaMs: 2000, x: asse.x, y: asse.y, angoloRad: asse.angoloRad,
+    });
     superficie.hidden = false;
-    stacchi.push(trascina(superficie, {
-      muovi(dx, dy) {
+    staccaGesto?.();
+    staccaGesto = trascinaDirezione(superficie, {
+      verso: -1,
+      distanzaPx: () => pixelPerDistanzaInMano(mondo, SFILATA),
+      aptica,
+      guida,
+      suProgresso(p) {
         if (flusso.stato !== 'inMano') return;
-        sfilata = progressoTrascinamento(dy, window.innerHeight, 0.25);
-        bottiglia.pergamena.position.y = altezzaSfilata();
+        sfilata = p;
+        bottiglia.posizionaPergamena(sfilata);
       },
-      fine(dx, dy, eTocco) {
-        if (flusso.stato !== 'inMano') return;
-        if (eTocco || sfilata >= 0.5) {
-          sfila();
-        } else {
-          const da = sfilata;
-          anima(250, (p) => {
-            sfilata = da * (1 - liscio(p));
-            bottiglia.pergamena.position.y = altezzaSfilata();
-          });
+      suCompleta() {
+        if (flusso.stato === 'inMano') sfila();
+      },
+      suRitorno(da) {
+        if (flusso.stato !== 'inMano' || da <= 0) {
+          sfilata = 0;
+          bottiglia.posizionaPergamena(0);
+          return;
         }
+        anima(240, (t) => {
+          if (flusso.stato !== 'inMano') return;
+          sfilata = da * (1 - liscio(t));
+          bottiglia.posizionaPergamena(sfilata);
+        });
       },
-    }));
+    });
   }
 
   async function sfila() {
     if (!flusso.invia('sfila')) return;
-    nascondiGuida();
+    staccaGesto?.();
+    staccaGesto = null;
+    guida.nascondi();
     superficie.hidden = true;
+    aptica.tocca();
+    mondo.audio?.scorrePergamena();
     const da = sfilata;
-    await anima(260 * (1 - da) + 80, (p) => {
+    await anima(220 * (1 - da) + 60, (p) => {
       sfilata = da + (1 - da) * liscio(p);
-      bottiglia.pergamena.position.y = altezzaSfilata();
+      bottiglia.posizionaPergamena(sfilata);
     });
     if (!attivo) return;
 
-    // il rotolo vola davanti alla camera e si srotola nel foglio
     const arrivato = await srotolaVersoFoglio({
       mondo, rettangolo: rettangoloFoglio(), foglio3d, anima, vivo: () => attivo,
     });
@@ -223,8 +255,9 @@ export function monta(contenitore, contesto, azioni) {
     apriFoglio();
   }
 
-  // --- 3. scrittura ------------------------------------------------------------------------------------
+  // --- 3. scrittura --------------------------------------------------------------------------------
   function apriFoglio() {
+    adattaAltezza();
     foglio.classList.add('visibile');
     testo.readOnly = false;
     aggiornaContatore();
@@ -234,14 +267,14 @@ export function monta(contenitore, contesto, azioni) {
     testo.focus({ preventScroll: true });
   }
 
-  // --- 4. conferma: si arrotola e si salva ----------------------------------------------------------
+  // --- 4. conferma: si arrotola e si salva ---------------------------------------------------------
   foglio.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (testo.value.trim() === '' || !flusso.invia('conferma')) return;
     const scritto = testo.value;
     testo.readOnly = true;
     aggiornaContatore();
-    testo.blur(); // chiude la tastiera prima di misurare il foglio
+    testo.blur();
     await attendi(260);
     if (!attivo) return;
 
@@ -251,6 +284,7 @@ export function monta(contenitore, contesto, azioni) {
     foglio3d.mesh.position.set(0, 0, 0);
     foglio3d.mesh.visible = true;
     foglio.classList.remove('visibile');
+    mondo.audio?.chiudiPergamena();
     await anima(850, (p) => foglio3d.apri(1 - liscio(p)));
     if (!attivo) return;
     const scendi = -(r.altezza * 0.4);
@@ -260,7 +294,7 @@ export function monta(contenitore, contesto, azioni) {
 
     try {
       await azioni.lancia(scritto);
-      if (!attivo) return; // di norma la scena è già stata sostituita da quella del lancio
+      if (!attivo) return;
       flusso.invia('riesce');
       stato.textContent = '';
     } catch (e) {
@@ -269,6 +303,7 @@ export function monta(contenitore, contesto, azioni) {
       stato.textContent = '';
       await anima(300, (p) => { foglio3d.mesh.position.y = scendi * (1 - liscio(p)); });
       if (!attivo) return;
+      mondo.audio?.apriPergamena();
       await anima(650, (p) => foglio3d.apri(liscio(p)));
       if (!attivo) return;
       avviso.textContent = e?.message || 'Invio non riuscito. Il testo è al sicuro: riprova.';
@@ -277,23 +312,27 @@ export function monta(contenitore, contesto, azioni) {
     }
   });
 
-  // --- partenza ---------------------------------------------------------------------------------------
+  // --- partenza ------------------------------------------------------------------------------------
   if (flusso.stato === 'attesa') {
     mondo.inquadra('spiaggia');
     mondo.sfoca(false);
-    timerInvito = setTimeout(() => {
-      if (flusso.stato !== 'attesa') return;
-      mostraGuida('Tocca la bottiglia', 'Prendi la bottiglia', () => prendi());
+    partenzaVai.then(() => {
+      if (!attivo || flusso.stato !== 'attesa') return;
+      bottiglia.gruppo.updateMatrixWorld(true);
+      const p = mondo.inSchermo(bottiglia.centro());
+      guida.mostra('Tocca la bottiglia', 'tocco', { attesaMs: 2000, x: p.x, y: p.y });
       bottiglia.luccichio(true);
-    }, 3000);
+    });
   } else if (flusso.stato === 'inMano') {
-    // nuovo messaggio dalla spiaggia d'arrivo: la bottiglia è già in mano
-    mondo.inquadra('mano');
-    mondo.sfoca(true);
-    bottiglia.mano.peso = 1;
-    inMano();
+    mondo.inquadra('spiaggia');
+    mondo.sfoca(false);
+    bottiglia.mano.peso = 0;
+    partenzaVai.then(async () => {
+      if (!attivo || flusso.stato !== 'inMano') return;
+      await sollevaDallaSabbia();
+      if (attivo && flusso.stato === 'inMano') inMano();
+    });
   } else {
-    // c'è un avviso da leggere: subito il foglio, senza animazioni
     mondo.inquadra('mano');
     mondo.sfoca(true);
     bottiglia.mano.peso = 1;
@@ -304,16 +343,15 @@ export function monta(contenitore, contesto, azioni) {
 
   return function smonta() {
     attivo = false;
-    clearTimeout(timerInvito);
+    clearTimeout(timerLuccichio);
+    staccaGesto?.();
     for (const stacca of stacchi) stacca();
+    guida.distruggi();
     mondo.canvas.removeEventListener('pointerup', tocco);
     if (vista) {
       vista.removeEventListener('resize', adattaAllaVista);
       vista.removeEventListener('scroll', adattaAllaVista);
     }
-    contenitore.style.top = '';
-    contenitore.style.height = '';
-    contenitore.style.bottom = '';
     foglio3d.distruggi();
     bottiglia.luccichio(false);
     bottiglia.rimettiPergamena();

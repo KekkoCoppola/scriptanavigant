@@ -14,3 +14,24 @@ splash.m4a
   Origine: "Water Splash and sand footsteps" di Peludo,
   opengameart.org/content/water-splash-and-sand-footsteps (splash2.wav).
   Licenza: CC0 (pubblico dominio).
+
+stappo.m4a
+  Origine: "cork.flac", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+sabbia.m4a
+  Origine: "sand.wav", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+chiuso-tappo.m4a
+  Origine: "chiuso_tappo.wav", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+pergamena-apri.m4a
+  Origine: "open_pergamena.wav", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+pergamena-chiudi.m4a
+  Origine: "close_pergamena.wav", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+pergamena-scorre.m4a
+  Origine: "paper_in_out.mp3", fornito dall'autore del progetto e convertito in AAC/m4a.
+
+oceano-idle.m4a
+  Origine: "oceano_idle.mp3", fornito dall'autore del progetto e convertito in AAC/m4a.

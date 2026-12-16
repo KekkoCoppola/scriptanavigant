@@ -3,7 +3,7 @@
 // azioni:   lancia(testo) -> Promise (rifiutata con Error leggibile), salvaBozza(testo), avanti()
 
 const MASSIMO = 2000; // uguale a LUNGHEZZA_MASSIMA in stato.js e al limite delle regole
-export const NOTA_PRIVACY = 'Il messaggio resta chiuso fino all\'arrivo. Chi ha organizzato la festa gestisce il database e tecnicamente può leggerlo.';
+export const NOTA_PRIVACY = 'Il messaggio resta chiuso fino all\'arrivo. Solo tu conosci il contenuto e potrai rileggerlo all\'arrivo.';
 
 export function monta(contenitore, contesto, azioni) {
   const titolo = document.createElement('h1');
