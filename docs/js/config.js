@@ -1,11 +1,11 @@
 // Configurazione pubblica dell'app web Firebase.
 // Questi valori sono pubblici per natura: la protezione sono le regole del database.
-// Vengono compilati in fase 3 con l'output di `firebase apps:sdkconfig WEB`.
+// Valori presi da `firebase apps:sdkconfig WEB` (progetto scriptanavigant).
 export const CONFIGURAZIONE = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyA0Fgq5uCBU91dK2YxTgi6Qwkg22942zwM',
+  authDomain: 'scriptanavigant.firebaseapp.com',
+  projectId: 'scriptanavigant',
+  appId: '1:431497670192:web:f08ba753f618680d6ec7f5',
 };
 
 // In locale (localhost o 127.0.0.1) il sito usa SEMPRE l'emulatore,
