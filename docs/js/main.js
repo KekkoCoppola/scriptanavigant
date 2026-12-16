@@ -62,7 +62,9 @@ if (!parametri.has('semplice') && supportaMondo(window)) {
 
 /** Carica Three.js e le scene 3D, crea il mondo una volta sola. */
 async function preparaMondo() {
-  const [{ creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d, lancio3d, viaggio3d] = await Promise.all([
+  const [
+    { creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d, lancio3d, viaggio3d, spiaggia3d,
+  ] = await Promise.all([
     import('./mondo/mondo.js'),
     import('./mondo/audio.js'),
     import('./scene3d/caricamento.js'),
@@ -70,13 +72,15 @@ async function preparaMondo() {
     import('./scene3d/pergamena.js'),
     import('./scene3d/lancio.js'),
     import('./scene3d/viaggio.js'),
+    import('./scene3d/spiaggia.js'),
   ]);
   const audio = creaAudio('audio/');
   const creato = creaMondo(document.getElementById('mondo'), { audio });
   document.body.classList.add('con-mondo');
   SCENE = {
     ...SCENE,
-    caricamento: caricamento3d, errore: errore3d, pergamena: pergamena3d, lancio: lancio3d, viaggio: viaggio3d,
+    caricamento: caricamento3d, errore: errore3d, pergamena: pergamena3d,
+    lancio: lancio3d, viaggio: viaggio3d, spiaggia: spiaggia3d,
   };
   // il browser concede il suono solo dopo un gesto: ogni tocco o tasto prova a sbloccarlo
   const sblocca = () => { audio.sblocca().catch(() => {}); };

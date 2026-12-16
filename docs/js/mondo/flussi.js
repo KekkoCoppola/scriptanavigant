@@ -42,3 +42,12 @@ export function flussoLancio() {
     volo: { ammarata: 'inMare' },
   });
 }
+
+/** Scena spiaggia d'arrivo: si prende la bottiglia, si stappa, la pergamena si srotola e si legge. */
+export function flussoSpiaggia() {
+  return crea('attesa', {
+    attesa: { tocca: 'inMano' },
+    inMano: { stappa: 'stappata' },
+    stappata: { srotola: 'lettura' },
+  });
+}

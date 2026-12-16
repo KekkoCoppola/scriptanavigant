@@ -149,10 +149,11 @@ export function creaMondo(contenitore, { audio = null } = {}) {
 
   let scatto = false; // la camera salta subito alla posa voluta invece di inseguirla
 
-  function applicaLuogo(nome, assetto) {
+  function applicaLuogo(nome, { assetto, inquadratura } = {}) {
     const L = LUOGHI[nome];
     luogo = nome;
     if (assetto) bottiglia.assetto(assetto);
+    if (inquadratura) inquadra(inquadratura);
     for (const s of Object.values(spiagge)) s.gruppo.visible = false;
     spiaggia = null;
     if (L.variante) {
@@ -177,15 +178,16 @@ export function creaMondo(contenitore, { audio = null } = {}) {
 
   /** Cambia ambientazione con una breve dissolvenza. Si risolve quando il nuovo luogo è visibile. */
   /**
-   * Va in un luogo con una dissolvenza. `assetto` della bottiglia, se dato, si applica quando il velo
-   * copre la scena, così non si vede la bottiglia cambiare posa nel luogo vecchio.
+   * Va in un luogo con una dissolvenza. `assetto` della bottiglia e `inquadratura`, se dati, si
+   * applicano quando il velo copre la scena, così non si vede nulla cambiare nel luogo vecchio.
    */
-  function vai(nome, { assetto = null } = {}) {
+  function vai(nome, { assetto = null, inquadratura = null } = {}) {
     if (!LUOGHI[nome]) throw new Error(`luogo sconosciuto: ${nome}`);
     if (nome === richiesto) {
       // stesso luogo: se la bottiglia era in mare e la si vuole di nuovo sulla sabbia, ci torna
       catena = catena.then(() => {
         if (assetto) bottiglia.assetto(assetto);
+        if (inquadratura) inquadra(inquadratura);
         bottiglia.gruppo.visible = Boolean(spiaggia) || bottiglia.galleggiante;
         posizionaBottiglia();
       });
@@ -197,7 +199,7 @@ export function creaMondo(contenitore, { audio = null } = {}) {
         velo.classList.remove('via');
         await attendi(320);
       }
-      applicaLuogo(nome, assetto);
+      applicaLuogo(nome, { assetto, inquadratura });
       await attendi(80);
       velo.classList.add('via');
     });

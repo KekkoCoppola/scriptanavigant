@@ -14,7 +14,7 @@ import { glslOnde, glslNormaleOnde } from '../docs/js/mondo/onde.js';
 import {
   PENDENZA, FONDO, distanzaRiva, xPerDistanza, altezzaSabbia, glslRiva,
 } from '../docs/js/mondo/riva.js';
-import { flussoPergamena, flussoLancio } from '../docs/js/mondo/flussi.js';
+import { flussoPergamena, flussoLancio, flussoSpiaggia } from '../docs/js/mondo/flussi.js';
 import { voloDa, galleggiamento, frenoDeriva } from '../docs/js/mondo/gioco.js';
 import { smorzamentoOnde } from '../docs/js/mondo/riva.js';
 import { piegaRotolo, rettangoloInCamera } from '../docs/js/mondo/carta.js';
@@ -378,4 +378,25 @@ test('frenoDeriva: verso terra rallenta fino a fermarsi a 1,5 m dalla riva; al l
     assert.equal(frenoDeriva(a(-1), 0, riva, -versoTerra), 1);
   }
   assert.equal(frenoDeriva(0, 0, null, 1), 1);
+});
+
+// --- Tappa 4: spiaggia di arrivo -----------------------------------------------------------------------
+
+test('flussoSpiaggia: attesa → in mano → stappata → lettura', () => {
+  const f = flussoSpiaggia();
+  assert.equal(f.stato, 'attesa');
+  for (const [evento, atteso] of [['tocca', 'inMano'], ['stappa', 'stappata'], ['srotola', 'lettura']]) {
+    assert.equal(f.invia(evento), true, evento);
+    assert.equal(f.stato, atteso);
+  }
+});
+
+test('flussoSpiaggia: non si stappa una bottiglia ancora nella sabbia, né due volte', () => {
+  const f = flussoSpiaggia();
+  assert.equal(f.invia('stappa'), false);
+  assert.equal(f.stato, 'attesa');
+  f.invia('tocca');
+  f.invia('stappa');
+  assert.equal(f.invia('stappa'), false);
+  assert.equal(f.stato, 'stappata');
 });

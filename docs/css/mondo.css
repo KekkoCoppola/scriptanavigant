@@ -228,3 +228,34 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   animation: comparsa 1.2s ease-out;
 }
+
+/* Spiaggia d'arrivo: il foglio in lettura e i messaggi precedenti */
+.foglio.lettura .data { margin: 0 0 0.4rem; }
+.foglio .messaggio {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0.2rem 0.1rem;
+  border: none;
+  font-family: "Segoe Print", "Bradley Hand", "Snell Roundhand", cursive;
+  font-size: 1.1rem;
+  line-height: 1.75rem;
+  color: #2c1d0c;
+  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), rgba(122, 74, 28, 0.22) calc(1.75rem - 1px) 1.75rem);
+  background-position: 0 0.2rem;
+}
+.foglio .messaggio:focus { outline: none; }
+.foglio .azioni { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.precedenti-mondo {
+  position: absolute;
+  z-index: 2;
+  top: calc(3.75rem + env(safe-area-inset-top));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  overflow-y: auto;
+}
+.con-mondo .precedenti-mondo { background: #fbf6ea; }
+.precedenti-mondo h2 { margin-top: 0; }
+.precedenti-mondo h2:focus { outline: none; }
+.precedenti-mondo .messaggio { padding: 0.5rem 0.75rem; }

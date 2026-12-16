@@ -3,7 +3,7 @@
 //   ?demo=pergamena               (&esito=errore per simulare un invio fallito)
 //   ?demo=lancio
 //   ?demo=viaggio&p=0.4           p = progresso da 0 a 1
-//   ?demo=spiaggia
+//   ?demo=spiaggia                (&testo=... messaggio qualsiasi, &esito=errore precedenti mancanti)
 //   ?demo=errore&tipo=rete        tipo: mancante | non-valido | rete | servizio
 
 const ANNO_MS = 365 * 24 * 3600 * 1000;
@@ -25,6 +25,7 @@ export function avvia(mostra, parametri) {
   document.body.append(etichetta);
 
   let bozza = '';
+  if (parametri.has('testo')) MESSAGGIO.testo = parametri.get('testo');
 
   const pergamena = (viaggio = 0) => mostra('pergamena', { viaggio, bozza }, {
     salvaBozza: (t) => { bozza = t; },
@@ -54,6 +55,8 @@ export function avvia(mostra, parametri) {
     progresso: 1,
     messaggio: MESSAGGIO,
     precedenti: PRECEDENTI,
+    errore: parametri.get('esito') === 'errore'
+      ? 'Alcuni messaggi dei viaggi precedenti non sono stati caricati. Riprova più tardi.' : null,
   }, {
     apriMessaggio: async () => MESSAGGIO,
     nuovoMessaggio: () => pergamena(2),

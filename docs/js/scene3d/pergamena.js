@@ -7,17 +7,17 @@
 import { flussoPergamena } from '../mondo/flussi.js';
 import { progressoTrascinamento } from '../mondo/gioco.js';
 import { trascina } from '../mondo/gesti.js';
-import { rettangoloInCamera } from '../mondo/carta.js';
 import { creaFoglio, cartaImmagine } from '../mondo/foglio.js';
 import { NOTA_PRIVACY } from '../scene/pergamena.js';
-import { RAGGIO_PERGAMENA, LUNGHEZZA_PERGAMENA, SFILATA_PERGAMENA as SFILATA } from '../mondo/bottiglia.js';
+import { SFILATA_PERGAMENA as SFILATA } from '../mondo/bottiglia.js';
+import {
+  creaAnimatore, rettangoloFoglio as misura, srotolaVersoFoglio, DISTANZA_FOGLIO as DISTANZA, RAGGIO_ROTOLO as RAGGIO,
+  liscio,
+} from './comune.js';
 
 export const sulMondo = true;
 
 const MASSIMO = 2000; // uguale a LUNGHEZZA_MASSIMA in stato.js e al limite delle regole
-const DISTANZA = 0.36; // metri tra la camera e il foglio 3D
-const RAGGIO = 0.022; // raggio del rotolo, alla stessa scala
-const liscio = (p) => p * p * (3 - 2 * p);
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function monta(contenitore, contesto, azioni) {
@@ -33,21 +33,7 @@ export function monta(contenitore, contesto, azioni) {
   bottiglia.rimettiPergamena();
   mondo.fps(60);
 
-  /** Anima per `durata` ms chiamando passo(p) con p da 0 a 1, sincronizzata coi fotogrammi. */
-  function anima(durata, passo) {
-    return new Promise((risolvi) => {
-      const inizio = performance.now();
-      const stacca = mondo.ogniFotogramma(() => {
-        const p = Math.min(1, (performance.now() - inizio) / durata);
-        passo(p);
-        if (p >= 1) {
-          stacca();
-          risolvi();
-        }
-      });
-      stacchi.push(stacca);
-    });
-  }
+  const anima = creaAnimatore(mondo, stacchi);
 
   // --- interfaccia ---------------------------------------------------------------------------------
   const titolo = document.createElement('h1');
@@ -167,10 +153,7 @@ export function monta(contenitore, contesto, azioni) {
   const foglio3d = creaFoglio();
   camera.add(foglio3d.mesh);
 
-  function rettangoloFoglio() {
-    const r = foglio.getBoundingClientRect();
-    return rettangoloInCamera(r, { larghezza: mondo.canvas.clientWidth, altezza: mondo.canvas.clientHeight }, camera.fov, DISTANZA);
-  }
+  const rettangoloFoglio = () => misura(mondo, foglio);
 
   // --- 1. attesa: la bottiglia nella sabbia ----------------------------------------------------------
   let timerInvito = 0;
@@ -231,32 +214,11 @@ export function monta(contenitore, contesto, azioni) {
     });
     if (!attivo) return;
 
-    // il rotolo vola davanti alla camera, in orizzontale, sul bordo alto del foglio
-    const r = rettangoloFoglio();
-    const rotolo = bottiglia.pergamena;
-    camera.attach(rotolo);
-    const daPos = rotolo.position.clone();
-    const daQuat = rotolo.quaternion.clone();
-    const daScala = rotolo.scale.clone();
-    const aPos = daPos.clone().set(r.x + r.larghezza / 2, r.y, -DISTANZA + RAGGIO);
-    const aQuat = daQuat.clone().set(0, 0, -Math.SQRT1_2, Math.SQRT1_2); // asse lungo x
-    const aScala = daScala.clone().set(RAGGIO / RAGGIO_PERGAMENA, r.larghezza / LUNGHEZZA_PERGAMENA, RAGGIO / RAGGIO_PERGAMENA);
-    await anima(650, (p) => {
-      const e = liscio(p);
-      rotolo.position.lerpVectors(daPos, aPos, e);
-      rotolo.quaternion.slerpQuaternions(daQuat, aQuat, e);
-      rotolo.scale.lerpVectors(daScala, aScala, e);
-      bottiglia.mano.giu = e; // la bottiglia scende fuori vista
+    // il rotolo vola davanti alla camera e si srotola nel foglio
+    const arrivato = await srotolaVersoFoglio({
+      mondo, rettangolo: rettangoloFoglio(), foglio3d, anima, vivo: () => attivo,
     });
-    if (!attivo) return;
-
-    // il rotolo diventa il foglio e si srotola verso il basso
-    rotolo.visible = false;
-    foglio3d.imposta(r, DISTANZA, RAGGIO);
-    foglio3d.apri(0);
-    foglio3d.mesh.visible = true;
-    await anima(950, (p) => foglio3d.apri(liscio(p)));
-    if (!attivo) return;
+    if (!arrivato) return;
     flusso.invia('srotola');
     apriFoglio();
   }

@@ -342,6 +342,10 @@ export function creaBottiglia() {
       // sotto 0 il tappo sta più in alto, per farlo arrivare dall'alto
       tappo.position.set(0, COLLO_Y + 0.045 * (1 - Math.min(1, p)), 0);
     },
+    /** Il tappo tolto finisce sulla sabbia, accanto al punto in cui era infilata la bottiglia. */
+    stappa() {
+      tappa(false);
+    },
     /** Lascia la bottiglia libera dove si trova (per il volo): niente più mano né sabbia. */
     staccaDallaMano() {
       corpo.updateWorldMatrix(true, false);

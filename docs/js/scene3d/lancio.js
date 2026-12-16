@@ -10,13 +10,13 @@ import { spingiTappo, forzaLancio, voloDa, DERIVA } from '../mondo/gioco.js';
 import { trascina } from '../mondo/gesti.js';
 import { creaSchizzi } from '../mondo/schizzi.js';
 import { SFILATA_PERGAMENA } from '../mondo/bottiglia.js';
+import { creaAnimatore, liscio } from './comune.js';
 
 export const sulMondo = true;
 
 const FORZA_PULSANTE = 0.5; // "Lancia" equivale a un lancio di media forza
 const FORZA_MINIMA = 0.1; // sotto, il rilascio non lancia: la bottiglia torna in mano
 const RIVA_PREDEFINITA = { lato: -1, fase: 0 };
-const liscio = (p) => p * p * (3 - 2 * p);
 const uscita = (p) => 1 - (1 - p) * (1 - p);
 
 export function monta(contenitore, contesto, azioni) {
@@ -43,21 +43,7 @@ export function monta(contenitore, contesto, azioni) {
   const schizzi = creaSchizzi(mondo.scena);
   stacchi.push(mondo.ogniFotogramma((t, dt) => schizzi.aggiorna(dt)));
 
-  /** Anima per `durata` ms chiamando passo(p) con p da 0 a 1, sincronizzata coi fotogrammi. */
-  function anima(durata, passo) {
-    return new Promise((risolvi) => {
-      const inizio = performance.now();
-      const stacca = mondo.ogniFotogramma(() => {
-        const p = Math.min(1, (performance.now() - inizio) / durata);
-        passo(p);
-        if (p >= 1) {
-          stacca();
-          risolvi();
-        }
-      });
-      stacchi.push(stacca);
-    });
-  }
+  const anima = creaAnimatore(mondo, stacchi);
 
   // --- interfaccia ---------------------------------------------------------------------------------
   const titolo = document.createElement('h1');
