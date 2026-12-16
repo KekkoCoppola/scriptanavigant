@@ -1,0 +1,47 @@
+# Manutenzione di ScriptaNavigant
+
+Nessuna scadenza e nessun costo: piano Firebase Spark, sito su GitHub Pages. Serve solo questo.
+
+## Una volta l'anno (10 minuti)
+
+1. **Entra nell'account Google** del progetto (Gmail o console Firebase). Google può cancellare gli
+   account personali inattivi da 2 anni, e con loro il progetto e tutti i messaggi. Entra anche in GitHub.
+2. **Backup**: dalla cartella del repo, con la chiave in `~/.scriptanavigant/chiave-servizio.json`,
+   esegui `node strumenti/backup.mjs`. Poi copia tutta la cartella `~/.scriptanavigant/` (codici,
+   chiave, backup) su una chiavetta o in un cloud privato.
+3. **Bottiglia di prova**: apri il link della riga `P1` di `codici.csv`, scrivi, lancia, aspetta
+   2 minuti e rileggi. Se funziona, funziona per tutti.
+4. **Piano**: nella [console Firebase](https://console.firebase.google.com/project/scriptanavigant/overview)
+   in basso a sinistra deve esserci ancora **Spark**, senza fatturazione.
+
+## Un secondo proprietario
+
+Console Firebase → ⚙️ Impostazioni progetto → **Utenti e autorizzazioni** → Aggiungi membro →
+email Google di una persona fidata, ruolo **Proprietario**. Deve accettare l'invito. Se perdi
+l'accesso al tuo account, il progetto resta raggiungibile.
+
+## Mai
+
+- **Mai rinominare l'utente GitHub o il repo**, né renderlo privato: i link scritti nei tag
+  (`kekkocoppola.github.io/scriptanavigant/?b=…`) smetterebbero di funzionare per sempre.
+- Mai cancellare il progetto Firebase, passare al piano Blaze o pubblicare regole senza `npm test`.
+- Mai condividere `chiave-servizio.json`: dà accesso completo al database. Se finisce in giro:
+  Google Cloud → IAM → Account di servizio → elimina la chiave, poi generane una nuova dalla console
+  Firebase (Impostazioni progetto → Account di servizio → Genera nuova chiave privata).
+
+## Leggere i messaggi
+
+Console Firebase → **Firestore Database** → Dati → `bottiglie` → codice → `messaggi` → numero →
+campo `testo`. Il codice corrisponde a una riga di `codici.csv`, dove `numero` è il numero scritto
+sotto la bomboniera. Gli invitati lo sanno: la pergamena avvisa che chi gestisce il database può leggerli.
+
+## Tag NFC: scrivere, controllare, bloccare
+
+1. **Scrivere** (Android, app NFC Tools): Scrivi → Aggiungi un record → URL/URI → incolla il link
+   della riga del CSV → Scrivi → avvicina il tag. Annota il `numero` sotto la bomboniera.
+2. **Controllare**: telefono sbloccato, avvicina il tag. Deve aprirsi la pergamena e il codice
+   nell'indirizzo deve essere quello della riga giusta. Prova con almeno un Android e un iPhone
+   (iPhone XS e successivi leggono il tag senza app).
+3. **Bloccare** (NFC Tools → Altro → Blocca il tag), solo dopo il controllo. **Il blocco è
+   irreversibile**: il tag non si potrà più riscrivere. Se un tag bloccato si rompe o è sbagliato,
+   scrivi lo **stesso link** su un tag nuovo: la bottiglia e i suoi messaggi restano.
