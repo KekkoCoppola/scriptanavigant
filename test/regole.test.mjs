@@ -365,3 +365,76 @@ describe('devono essere rifiutati', () => {
     await assertFails(setDoc(doc(db, 'bottiglie', C, 'segreti', 'y'), { a: 1 }));
   });
 });
+
+// --- registro pubblico del mare ---------------------------------------------
+
+const M = 'Mare0123456789abcdEF'; // id del registro (20 caratteri, non deriva dal codice)
+const mareRef = (db, id = M) => doc(db, 'mare', id);
+
+/** Prepara una voce del registro ignorando le regole (come fa lo script collega-mare). */
+async function preparaMare(dati = { partenza: null, durataSecondi: ANNO }, id = M) {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await F.setDoc(F.doc(ctx.firestore(), 'mare', id), dati);
+  });
+}
+
+/** Bottiglia mai lanciata collegata al registro. */
+async function nuovaCollegata() {
+  await prepara({ viaggio: 0, partenza: null, durataSecondi: ANNO, mare: M });
+  await preparaMare();
+}
+
+describe('registro del mare', () => {
+  test('si legge e si elenca', async () => {
+    await preparaMare();
+    await assertSucceeds(getDoc(mareRef(ospite())));
+    await assertSucceeds(getDocs(collection(ospite(), 'mare')));
+  });
+
+  test('aggiornamento con ora del server e durata ammessa', async () => {
+    await preparaMare();
+    await assertSucceeds(updateDoc(mareRef(ospite()), { partenza: serverTimestamp(), durataSecondi: 31536000 }));
+  });
+
+  test('lancio che aggiorna anche il registro', async () => {
+    await nuovaCollegata();
+    const db = ospite();
+    const b = writeBatch(db);
+    b.set(messaggioRef(db, 1), { testo: 'ciao', creato: serverTimestamp() });
+    b.update(bottigliaRef(db), { viaggio: 1, partenza: serverTimestamp(), durataSecondi: 63072000 });
+    b.update(mareRef(db), { partenza: serverTimestamp(), durataSecondi: 63072000 });
+    await assertSucceeds(b.commit());
+    assert.equal((await leggiAdmin(`mare/${M}`)).durataSecondi, 63072000);
+  });
+
+  test('lancio senza toccare il registro (sito vecchio in cache)', async () => {
+    await nuovaCollegata();
+    await assertSucceeds(lancio(ospite(), 0, 'ciao'));
+  });
+
+  test('creare o cancellare voci: rifiutato', async () => {
+    await preparaMare();
+    await assertFails(setDoc(mareRef(ospite(), 'Nuova0123456789abcde'), { partenza: null, durataSecondi: ANNO }));
+    await assertFails(deleteDoc(mareRef(ospite())));
+  });
+
+  test('durata non ammessa: rifiutato', async () => {
+    await preparaMare();
+    await assertFails(updateDoc(mareRef(ospite()), { partenza: serverTimestamp(), durataSecondi: 120 }));
+  });
+
+  test('campo in più: rifiutato', async () => {
+    await preparaMare();
+    await assertFails(updateDoc(mareRef(ospite()), { partenza: serverTimestamp(), durataSecondi: ANNO, x: 1 }));
+  });
+
+  test('partenza diversa dall\'ora del server: rifiutato', async () => {
+    await preparaMare();
+    await assertFails(updateDoc(mareRef(ospite()), { partenza: fa(10), durataSecondi: ANNO }));
+  });
+
+  test('il lancio non può cambiare il collegamento al registro', async () => {
+    await nuovaCollegata();
+    await assertFails(lancio(ospite(), 0, 'ciao', { bottiglia: { mare: 'Altro0123456789abcde' } }));
+  });
+});

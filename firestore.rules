@@ -60,6 +60,17 @@ service cloud.firestore {
       }
     }
 
+    // Registro pubblico del mare: una voce anonima per bottiglia vera (nessun codice, nessun testo),
+    // che il sito legge per mostrare le bottiglie degli altri in viaggio. Le voci le crea solo lo
+    // script collega-mare; il lancio aggiorna la sua nella stessa scrittura atomica.
+    match /mare/{id} {
+      allow get, list: if true;
+      allow create, delete: if false;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['partenza', 'durataSecondi'])
+        && request.resource.data.partenza == request.time
+        && request.resource.data.durataSecondi in [15724800, 31536000, 63072000];
+    }
+
     // Tutto il resto è chiuso. Nessuna regola contiene date di scadenza.
     match /{altro=**} {
       allow read, write: if false;
