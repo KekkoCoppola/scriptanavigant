@@ -399,6 +399,25 @@
 }
 .stato-pergamena.in-basso { top: auto; bottom: max(2.5rem, env(safe-area-inset-bottom)); }
 
+/* Viaggio: quante bottiglie sono in mare adesso, piccolo, in basso a sinistra */
+.contatore-mare {
+  position: absolute;
+  left: max(0.85rem, env(safe-area-inset-left));
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(8, 24, 38, 0.3);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  animation: comparsa 1.2s ease-out;
+}
+
 /* Viaggio: la data di arrivo, discreta, in alto sopra il mare */
 .data-arrivo {
   margin: 3.25rem 0 auto;

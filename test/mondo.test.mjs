@@ -454,3 +454,63 @@ test('scattoPasso rileva il superamento di una tacca aptica durante il trascinam
   assert.equal(scattoPasso(0.08, 0.09, 0.085), true);
   assert.equal(scattoPasso(0.25, 0.25, 0.085), false);
 });
+
+// --- flottiglia: posti delle bottiglie degli altri nel viaggio ----------------
+import { POSTI_FLOTTIGLIA } from '../docs/js/mondo/gioco.js';
+import { POSTI_MARE } from '../docs/js/stato.js';
+
+test('flottiglia: un posto per ognuno dei POSTI_MARE, tutti sullo sfondo', () => {
+  assert.equal(POSTI_FLOTTIGLIA.length, POSTI_MARE);
+  for (const p of POSTI_FLOTTIGLIA) {
+    assert.ok(p.z <= -1.5, `posto troppo vicino: z=${p.z}`);
+    assert.ok(p.z >= -15, `posto troppo lontano, sarebbe un puntino: z=${p.z}`);
+    assert.ok(p.scala >= 1 && p.scala <= 2, `scala fuori misura: ${p.scala}`);
+  }
+});
+
+test('flottiglia: ogni posto dentro l\'inquadratura laterale su telefono in verticale', () => {
+  // camera laterale: 1,45 m davanti alla bottiglia, 0,2 m a sinistra, ruotata di ~12° verso +x;
+  // in verticale (375x812) vede ~±18° in orizzontale: a profondità d la x visibile va da
+  // -0,2 - 0,107 d a -0,2 + 0,598 d. Si tiene un margine per la lunghezza della bottiglia.
+  for (const p of POSTI_FLOTTIGLIA) {
+    const d = 1.45 - p.z;
+    const f = (p.x + 0.2) / d;
+    assert.ok(f >= -0.06 && f <= 0.5, `posto fuori quadro: x=${p.x} z=${p.z}`);
+  }
+});
+
+test('flottiglia: posti tutti diversi', () => {
+  const chiavi = new Set(POSTI_FLOTTIGLIA.map((p) => `${p.x.toFixed(2)}|${p.z.toFixed(2)}`));
+  assert.equal(chiavi.size, POSTI_FLOTTIGLIA.length);
+});
+
+test('flottiglia: mostra solo posti validi, si muove con la bottiglia, distruggi pulisce tutto', async () => {
+  const THREE = await import('../docs/vendor/three.js');
+  const { creaFlottiglia } = await import('../docs/js/mondo/flottiglia.js');
+  const scena = new THREE.Scene();
+  const callback = new Set();
+  const mondo = {
+    scena,
+    bottiglia: { gruppo: { position: new THREE.Vector3(10, 0, -2) } },
+    ogniFotogramma(fn) { callback.add(fn); return () => callback.delete(fn); },
+  };
+  const f = creaFlottiglia(mondo);
+  assert.equal(scena.children.length, 1);
+  const istanze = scena.children[0].children;
+  assert.equal(istanze.length, 3);
+  assert.ok(istanze.every((im) => im.count === 0), 'nascoste finché non arrivano i posti');
+
+  f.mostra([3, 0, 3, 99, -1, 1.5]);
+  assert.ok(istanze.every((im) => im.count === 2));
+  for (const fn of callback) fn(5, 1 / 30);
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  istanze[0].getMatrixAt(1, m);
+  p.setFromMatrixPosition(m);
+  assert.ok(Math.abs(p.x - (10 + POSTI_FLOTTIGLIA[0].x)) < 0.6, `x attaccata alla bottiglia: ${p.x}`);
+  assert.ok(Math.abs(p.z - (-2 + POSTI_FLOTTIGLIA[0].z)) < 0.6, `z attaccata alla bottiglia: ${p.z}`);
+
+  f.distruggi();
+  assert.equal(scena.children.length, 0);
+  assert.equal(callback.size, 0);
+});

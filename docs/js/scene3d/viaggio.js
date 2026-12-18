@@ -1,11 +1,14 @@
 // Scena 3D: viaggio. Mare aperto, camera di lato ad altezza d'acqua: la bottiglia tappata galleggia e
 // la corrente la porta da sinistra a destra, senza fine (30 fotogrammi al secondo). In sovrimpressione,
 // discreta, la data di arrivo. All'arrivo main.js cambia scena da solo.
-// contesto: arrivo (Date), errore (avviso testuale), mondo
+// Sullo sfondo le bottiglie degli altri in mare adesso, con un piccolo contatore in basso a sinistra.
+// contesto: arrivo (Date), errore (avviso testuale), mondo,
+//           inMare (Promise di { posti, totale } oppure null: registro illeggibile, si mostra solo la propria)
 // Il messaggio non è mai qui: durante il viaggio il database non lo concede.
 
 import { DERIVA } from '../mondo/gioco.js';
 import { testoArrivo } from '../scene/viaggio.js';
+import { creaFlottiglia } from '../mondo/flottiglia.js';
 
 export const sulMondo = true;
 
@@ -39,6 +42,20 @@ export function monta(contenitore, contesto) {
 
   contenitore.append(titolo, avviso, arrivo);
 
+  const flottiglia = creaFlottiglia(mondo);
+  let montata = true;
+  Promise.resolve(contesto.inMare).then((mare) => {
+    if (!montata || !mare) return;
+    flottiglia.mostra(mare.posti);
+    const contatore = document.createElement('p');
+    contatore.className = 'contatore-mare';
+    contatore.textContent = `Bottiglie in mare: ${mare.totale}`;
+    contenitore.append(contatore);
+  }, () => {});
+
   // la bottiglia resta in mare anche dopo: la scena seguente la rimette a posto quando il velo copre
-  return function smonta() {};
+  return function smonta() {
+    montata = false;
+    flottiglia.distruggi();
+  };
 }

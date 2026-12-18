@@ -85,3 +85,17 @@ export function frenoDeriva(x, z, riva, vx) {
   if (!riva || vx * riva.lato <= 0) return 1;
   return limita((-distanzaRiva(x, z, riva) - 1.5) / 1.5);
 }
+
+/**
+ * Posti delle bottiglie degli altri durante il viaggio, rispetto alla propria bottiglia (metri).
+ * [profondità dalla camera, frazione laterale]: la camera laterale sta 1,45 m davanti alla bottiglia e
+ * 0,2 m a sinistra; a profondità d vede (in verticale) x tra -0,2 - 0,086 d e -0,2 + 0,526 d.
+ * Tutte almeno 1,5 m dietro la propria (sullo schermo sopra di lei) e non oltre 16 m: più lontano
+ * diventano puntini. L'ordine alterna vicine e lontane, così anche poche bottiglie danno varietà;
+ * i posti sono scelti perché non si coprano tra loro. Più lontane, un po' più grandi, per riconoscerle.
+ */
+export const POSTI_FLOTTIGLIA = Object.freeze([
+  [4, 0.3], [6.5, 0.05], [3.2, 0.42], [9, 0.24], [5, -0.02], [12, 0.4], [3.6, 0],
+  [7.5, 0.46], [14, 0.08], [5.6, 0.3], [10.5, -0.03], [16, 0.28], [4.6, 0.48], [8.2, 0.16],
+  [13, 0.48], [6, 0.4], [11, 0.33], [3, 0.17], [15, -0.04],
+].map(([d, f]) => Object.freeze({ x: -0.2 + d * f, z: 1.45 - d, scala: 1 + (d - 3) * 0.04 })));
