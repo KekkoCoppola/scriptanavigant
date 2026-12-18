@@ -484,33 +484,46 @@ test('flottiglia: posti tutti diversi', () => {
   assert.equal(chiavi.size, POSTI_FLOTTIGLIA.length);
 });
 
-test('flottiglia: mostra solo posti validi, si muove con la bottiglia, distruggi pulisce tutto', async () => {
+test('flottiglia: copie della bottiglia vera, mostra solo posti validi, smontaggio senza toccare la vera', async () => {
   const THREE = await import('../docs/vendor/three.js');
   const { creaFlottiglia } = await import('../docs/js/mondo/flottiglia.js');
   const scena = new THREE.Scene();
   const callback = new Set();
+  // bottiglia vera finta: vetro, un dettaglio minuto (toro) e il luccichio additivo
+  const matVetro = new THREE.MeshBasicMaterial();
+  const corpo = new THREE.Group();
+  corpo.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3), matVetro));
+  corpo.add(new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.001), matVetro));
+  corpo.add(new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending })));
+  corpo.traverse((o) => o.layers.set(1));
+  corpo.position.set(5, 5, 5);
+  let distrutti = 0;
+  matVetro.addEventListener('dispose', () => distrutti++);
   const mondo = {
     scena,
-    bottiglia: { gruppo: { position: new THREE.Vector3(10, 0, -2) } },
+    bottiglia: { gruppo: { position: new THREE.Vector3(10, 0, -2) }, corpo },
     ogniFotogramma(fn) { callback.add(fn); return () => callback.delete(fn); },
   };
+
   const f = creaFlottiglia(mondo);
-  assert.equal(scena.children.length, 1);
-  const istanze = scena.children[0].children;
-  assert.equal(istanze.length, 3);
-  assert.ok(istanze.every((im) => im.count === 0), 'nascoste finché non arrivano i posti');
+  const posti = scena.children[0].children;
+  assert.equal(posti.length, POSTI_FLOTTIGLIA.length);
+  assert.ok(posti.every((b) => !b.visible), 'nascoste finché non arrivano i posti');
+  const mesh = [];
+  posti[0].traverse((o) => { if (o.isMesh) mesh.push(o); });
+  assert.equal(mesh.length, 1, 'solo il vetro: niente dettagli minuti né luccichio');
+  assert.equal(mesh[0].material, matVetro, 'stesso materiale della bottiglia vera');
+  assert.equal(mesh[0].layers.mask, 1, 'strato normale, come lo sfondo');
 
   f.mostra([3, 0, 3, 99, -1, 1.5]);
-  assert.ok(istanze.every((im) => im.count === 2));
+  assert.deepEqual(posti.map((b, i) => (b.visible ? i : -1)).filter((i) => i >= 0), [0, 3]);
   for (const fn of callback) fn(5, 1 / 30);
-  const m = new THREE.Matrix4();
-  const p = new THREE.Vector3();
-  istanze[0].getMatrixAt(1, m);
-  p.setFromMatrixPosition(m);
-  assert.ok(Math.abs(p.x - (10 + POSTI_FLOTTIGLIA[0].x)) < 0.6, `x attaccata alla bottiglia: ${p.x}`);
-  assert.ok(Math.abs(p.z - (-2 + POSTI_FLOTTIGLIA[0].z)) < 0.6, `z attaccata alla bottiglia: ${p.z}`);
+  assert.ok(Math.abs(posti[0].position.x - (10 + POSTI_FLOTTIGLIA[0].x)) < 0.6, `x: ${posti[0].position.x}`);
+  assert.ok(Math.abs(posti[0].position.z - (-2 + POSTI_FLOTTIGLIA[0].z)) < 0.6, `z: ${posti[0].position.z}`);
 
   f.distruggi();
   assert.equal(scena.children.length, 0);
   assert.equal(callback.size, 0);
+  assert.equal(distrutti, 0, 'i materiali sono della bottiglia vera: non si distruggono');
+  assert.equal(corpo.children.length, 3, 'la bottiglia vera resta intatta');
 });
