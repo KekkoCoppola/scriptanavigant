@@ -1,7 +1,7 @@
 // Test di calcolaStato e codiceValido (funzioni pure, nessun emulatore).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata } from '../docs/js/stato.js';
+import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata, bottiglieInMare, POSTI_MARE } from '../docs/js/stato.js';
 
 const ANNO = 31536000; // 365 giorni in secondi
 const PARTENZA = Date.UTC(2027, 0, 1, 12, 0, 0);
@@ -118,5 +118,42 @@ describe('opzioniDurata', () => {
 
   test('opzioni con durata non valida', () => {
     assert.throws(() => opzioniDurata(0, 0), TypeError);
+  });
+});
+
+describe('bottiglieInMare', () => {
+  const ora = Date.UTC(2027, 5, 1);
+  const v = (id, giorniFa, durataGiorni = 365) => ({
+    id,
+    partenza: giorniFa === null ? null : new Date(ora - giorniFa * 86400000),
+    durataSecondi: durataGiorni * 86400,
+  });
+
+  test('solo le altre in mare, posto stabile', () => {
+    const r = bottiglieInMare([v('c', null), v('a', 10), v('b', 400), v('m', 5)], 'm', ora);
+    assert.deepEqual(r, { posti: [0], totale: 2 });
+  });
+
+  test('la propria non è disegnata né contata due volte', () => {
+    assert.deepEqual(bottiglieInMare([v('m', 5)], 'm', ora), { posti: [], totale: 1 });
+  });
+
+  test('al massimo 19 posti', () => {
+    assert.equal(POSTI_MARE, 19);
+    const voci = Array.from({ length: 25 }, (_, i) => v(`id${String(i).padStart(2, '0')}`, 1));
+    const r = bottiglieInMare(voci, null, ora);
+    assert.equal(r.totale, 26);
+    assert.deepEqual(r.posti, Array.from({ length: 19 }, (_, i) => i));
+  });
+
+  test('voci malformate ignorate', () => {
+    assert.deepEqual(bottiglieInMare([{ id: 'x' }, v('a', 1)], null, ora), { posti: [0], totale: 2 });
+  });
+
+  test('il posto non cambia quando altre bottiglie arrivano', () => {
+    const prima = bottiglieInMare([v('a', 10), v('b', 10), v('c', 10)], null, ora);
+    const dopo = bottiglieInMare([v('a', 400), v('b', 400), v('c', 10)], null, ora);
+    assert.deepEqual(prima.posti, [0, 1, 2]);
+    assert.deepEqual(dopo, { posti: [2], totale: 2 });
   });
 });

@@ -89,3 +89,33 @@ export function opzioniDurata(durataSecondi, ora) {
   const elenco = durataSecondi < SOGLIA_PROVA ? DURATE_PROVA : DURATE_VERE;
   return elenco.map(({ secondi, etichetta }) => ({ secondi, etichetta, arrivo: new Date(inizio + secondi * 1000) }));
 }
+
+/** Posti fissi sullo sfondo del viaggio per le bottiglie degli altri. */
+export const POSTI_MARE = 19;
+
+/**
+ * Dalle voci del registro pubblico `mare` ai posti da disegnare sullo sfondo del viaggio.
+ * Il posto di una bottiglia è la sua posizione tra gli id altrui ordinati (modulo POSTI_MARE):
+ * gli id non cambiano, quindi ogni bottiglia ritrova sempre lo stesso posto.
+ * @param {{ id: string, partenza: Date|number|null, durataSecondi: number }[]} voci
+ * @param {string|null} mioId id `mare` della propria bottiglia (esclusa dallo sfondo)
+ * @param {Date|number} ora
+ * @returns {{ posti: number[], totale: number }} posti occupati (crescenti) e bottiglie in mare, propria compresa
+ */
+export function bottiglieInMare(voci, mioId, ora) {
+  const adesso = inMillisecondi(ora);
+  const altre = voci
+    .filter((v) => v && typeof v.id === 'string' && v.id !== mioId)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const posti = new Set();
+  let inMare = 0;
+  altre.forEach((v, i) => {
+    const partenza = inMillisecondi(v.partenza);
+    const durata = v.durataSecondi * 1000;
+    if (!Number.isFinite(partenza) || !Number.isFinite(durata) || durata <= 0) return;
+    if (partenza + durata <= adesso) return;
+    inMare++;
+    posti.add(i % POSTI_MARE);
+  });
+  return { posti: [...posti].sort((a, b) => a - b), totale: inMare + 1 };
+}
