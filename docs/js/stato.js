@@ -61,3 +61,31 @@ export function calcolaStato(bottiglia, adesso) {
   const progresso = Math.min(1, Math.max(0, (ora - partenza) / durata));
   return { scena: 'viaggio', arrivo: new Date(arrivo), progresso };
 }
+
+/** Durate che chi lancia può scegliere (le stesse accettate da firestore.rules). */
+export const DURATE_VERE = Object.freeze([
+  { secondi: 15724800, etichetta: '6 mesi' },
+  { secondi: 31536000, etichetta: '1 anno' },
+  { secondi: 63072000, etichetta: '2 anni' },
+]);
+export const DURATE_PROVA = Object.freeze([
+  { secondi: 60, etichetta: '1 minuto' },
+  { secondi: 120, etichetta: '2 minuti' },
+  { secondi: 240, etichetta: '4 minuti' },
+]);
+const SOGLIA_PROVA = 3600; // sotto un'ora la bottiglia è di prova
+
+/**
+ * Le tre durate offerte per una bottiglia, con la data d'arrivo se partisse `ora`.
+ * La famiglia (prova o vera) si riconosce dalla durata attuale, come nelle regole.
+ * @param {number} durataSecondi durata attuale della bottiglia
+ * @param {Date|number} ora
+ * @returns {{ secondi: number, etichetta: string, arrivo: Date }[]}
+ */
+export function opzioniDurata(durataSecondi, ora) {
+  if (!Number.isFinite(durataSecondi) || durataSecondi <= 0) throw new TypeError('Bottiglia non valida: durataSecondi');
+  const inizio = inMillisecondi(ora);
+  if (!Number.isFinite(inizio)) throw new TypeError('Ora non valida');
+  const elenco = durataSecondi < SOGLIA_PROVA ? DURATE_PROVA : DURATE_VERE;
+  return elenco.map(({ secondi, etichetta }) => ({ secondi, etichetta, arrivo: new Date(inizio + secondi * 1000) }));
+}

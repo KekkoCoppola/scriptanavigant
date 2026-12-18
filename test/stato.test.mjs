@@ -1,7 +1,7 @@
 // Test di calcolaStato e codiceValido (funzioni pure, nessun emulatore).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA } from '../docs/js/stato.js';
+import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata } from '../docs/js/stato.js';
 
 const ANNO = 31536000; // 365 giorni in secondi
 const PARTENZA = Date.UTC(2027, 0, 1, 12, 0, 0);
@@ -98,4 +98,25 @@ describe('codiceValido', () => {
 
 test('limite messaggio allineato alle regole', () => {
   assert.equal(LUNGHEZZA_MASSIMA, 2000);
+});
+
+describe('opzioniDurata', () => {
+  test('opzioni per bottiglia vera', () => {
+    const ora = new Date('2026-12-18T10:00:00Z');
+    const o = opzioniDurata(31536000, ora);
+    assert.deepEqual(o.map((x) => x.secondi), [15724800, 31536000, 63072000]);
+    assert.deepEqual(o.map((x) => x.etichetta), ['6 mesi', '1 anno', '2 anni']);
+    assert.equal(o[2].arrivo.getTime(), ora.getTime() + 63072000 * 1000);
+  });
+
+  test('opzioni per bottiglia di prova', () => {
+    const o = opzioniDurata(120, 0);
+    assert.deepEqual(o.map((x) => x.secondi), [60, 120, 240]);
+    assert.deepEqual(o.map((x) => x.etichetta), ['1 minuto', '2 minuti', '4 minuti']);
+    assert.equal(o[0].arrivo.getTime(), 60000);
+  });
+
+  test('opzioni con durata non valida', () => {
+    assert.throws(() => opzioniDurata(0, 0), TypeError);
+  });
 });
