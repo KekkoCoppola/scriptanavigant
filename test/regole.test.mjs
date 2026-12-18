@@ -170,6 +170,26 @@ describe('devono riuscire', () => {
     assert.equal(esiti.filter((e) => e.status === 'fulfilled').length, 1);
     assert.equal((await leggiAdmin(`bottiglie/${C}`)).viaggio, 1);
   });
+
+  for (const s of [15724800, 31536000, 63072000]) {
+    test(`lancio con durata ${s}`, async () => {
+      await nuova();
+      await assertSucceeds(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: s } }));
+      assert.equal((await leggiAdmin(`bottiglie/${C}`)).durataSecondi, s);
+    });
+  }
+
+  for (const s of [60, 120, 240]) {
+    test(`bottiglia di prova con durata ${s}`, async () => {
+      await nuova(120);
+      await assertSucceeds(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: s } }));
+    });
+  }
+
+  test('lancio senza durataSecondi (sito vecchio in cache)', async () => {
+    await nuova();
+    await assertSucceeds(lancio(ospite(), 0, 'ciao'));
+  });
 });
 
 // --- devono essere rifiutati ----------------------------------------------
@@ -241,6 +261,21 @@ describe('devono essere rifiutati', () => {
     await nuova();
     await assertFails(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: 1 } }));
     await assertFails(updateDoc(bottigliaRef(ospite()), { durataSecondi: 1 }));
+  });
+
+  test('durata fuori elenco', async () => {
+    await nuova();
+    await assertFails(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: 86400 } }));
+  });
+
+  test('bottiglia vera con durata di prova', async () => {
+    await nuova();
+    await assertFails(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: 120 } }));
+  });
+
+  test('bottiglia di prova con durata vera', async () => {
+    await nuova(120);
+    await assertFails(lancio(ospite(), 0, 'ciao', { bottiglia: { durataSecondi: 31536000 } }));
   });
 
   test('partenza con data diversa dall\'ora del server', async () => {

@@ -19,9 +19,17 @@ service cloud.firestore {
       // Unica modifica possibile: un nuovo lancio.
       allow update: if lancioValido(resource.data, request.resource.data);
 
+      // Durate che chi lancia può scegliere. La famiglia della bottiglia si riconosce dalla
+      // durata che ha già: sotto un'ora è di prova (1, 2, 4 minuti), altrimenti vera (6 mesi,
+      // 1 anno, 2 anni). Un lancio senza durataSecondi tiene quella attuale.
+      function durateAmmesse(b) {
+        return b.durataSecondi < 3600 ? [60, 120, 240] : [15724800, 31536000, 63072000];
+      }
+
       function lancioValido(prima, dopo) {
         return (prima.viaggio == 0 || arrivata(prima))
-          && dopo.diff(prima).affectedKeys().hasOnly(['viaggio', 'partenza'])
+          && dopo.diff(prima).affectedKeys().hasOnly(['viaggio', 'partenza', 'durataSecondi'])
+          && (dopo.durataSecondi == prima.durataSecondi || dopo.durataSecondi in durateAmmesse(prima))
           && dopo.viaggio == prima.viaggio + 1
           && dopo.partenza == request.time
           && existsAfter(/databases/$(database)/documents/bottiglie/$(codice)/messaggi/$(string(dopo.viaggio)));
