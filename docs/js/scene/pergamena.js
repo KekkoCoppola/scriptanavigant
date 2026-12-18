@@ -41,7 +41,21 @@ export function monta(contenitore, contesto, azioni) {
   nota.className = 'nota';
   nota.textContent = NOTA_PRIVACY;
 
-  modulo.append(etichetta, testo, contatore, avviso, lancia);
+  const azioniRiga = document.createElement('div');
+  azioniRiga.className = 'azioni';
+  azioniRiga.append(lancia);
+
+  const sceltaDurata = creaSceltaDurata(contesto.durate ?? [], {
+    scegli: (secondi) => invia(secondi),
+    modifica: () => {
+      sceltaDurata.nascondi();
+      azioniRiga.hidden = false;
+      testo.readOnly = false;
+      testo.focus();
+    },
+  });
+
+  modulo.append(etichetta, testo, contatore, avviso, azioniRiga, sceltaDurata.elemento);
 
   if (contesto.viaggio > 0) {
     const indietro = document.createElement('button');
@@ -49,7 +63,7 @@ export function monta(contenitore, contesto, azioni) {
     indietro.className = 'secondario';
     indietro.textContent = 'Torna alla spiaggia';
     indietro.addEventListener('click', () => azioni.avanti());
-    modulo.append(indietro);
+    azioniRiga.append(indietro);
   }
 
   contenitore.append(titolo, modulo, nota);
@@ -68,25 +82,33 @@ export function monta(contenitore, contesto, azioni) {
     aggiorna();
   });
 
-  modulo.addEventListener('submit', async (ev) => {
+  // "Lancia in mare" mostra prima la scelta di quando la bottiglia approda.
+  modulo.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    if (invio || testo.value.trim() === '') return;
+    testo.readOnly = true;
+    azioniRiga.hidden = true;
+    sceltaDurata.mostra();
+  });
+
+  async function invia(durataSecondi) {
     if (invio) return;
     invio = true;
-    testo.readOnly = true;
-    lancia.textContent = 'Invio in corso…';
-    aggiorna();
+    sceltaDurata.abilita(false);
+    avviso.textContent = 'Invio in corso…';
     try {
-      await azioni.lancia(testo.value);
+      await azioni.lancia(testo.value, durataSecondi);
     } catch (e) {
       if (!attivo) return;
       avviso.textContent = e?.message || 'Invio non riuscito. Il testo è al sicuro: riprova.';
       invio = false;
       testo.readOnly = false;
-      lancia.textContent = 'Lancia in mare';
+      sceltaDurata.nascondi();
+      azioniRiga.hidden = false;
       aggiorna();
       testo.focus();
     }
-  });
+  }
 
   return function smonta() { attivo = false; };
 }

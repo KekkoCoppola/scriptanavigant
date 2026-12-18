@@ -79,3 +79,14 @@ ol.precedenti li { margin-bottom: 1rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Pergamena semplice: scelta della durata del viaggio (la 3D ha i suoi stili in mondo.css). */
+[hidden] { display: none !important; }
+form:not(.foglio) .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
+form:not(.foglio) .scelta-durata { margin-top: 0.8rem; }
+form:not(.foglio) .domanda-durata { margin: 0 0 0.4rem; font-weight: 600; }
+form:not(.foglio) .azioni.durate { flex-wrap: nowrap; margin-top: 0; }
+form:not(.foglio) .azioni.durate button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+form:not(.foglio) .arrivo-durata { font-size: 0.8em; opacity: 0.8; white-space: nowrap; }
+form:not(.foglio) .scelta-durata .modifica { margin-top: 0.6rem; }
+@media (max-width: 360px) { form:not(.foglio) .azioni.durate { flex-wrap: wrap; } }
