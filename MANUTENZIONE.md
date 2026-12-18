@@ -9,8 +9,8 @@ Nessuna scadenza e nessun costo: piano Firebase Spark, sito su GitHub Pages. Ser
 2. **Backup**: dalla cartella del repo, con la chiave in `~/.scriptanavigant/chiave-servizio.json`,
    esegui `node strumenti/backup.mjs`. Poi copia tutta la cartella `~/.scriptanavigant/` (codici,
    chiave, backup) su una chiavetta o in un cloud privato.
-3. **Bottiglia di prova**: apri il link della riga `P1` di `codici.csv`, scrivi, lancia, aspetta
-   2 minuti e rileggi. Se funziona, funziona per tutti.
+3. **Bottiglia di prova**: apri il link della riga `P1` di `codici.csv`, scrivi, scegli "2 minuti",
+   lancia, aspetta 2 minuti e rileggi. Se funziona, funziona per tutti.
 4. **Piano**: nella [console Firebase](https://console.firebase.google.com/project/scriptanavigant/overview)
    in basso a sinistra deve esserci ancora **Spark**, senza fatturazione.
 
@@ -34,6 +34,24 @@ l'accesso al tuo account, il progetto resta raggiungibile.
 Console Firebase → **Firestore Database** → Dati → `bottiglie` → codice → `messaggi` → numero →
 campo `testo`. Il codice corrisponde a una riga di `codici.csv`, dove `numero` è il numero scritto
 sotto la bomboniera. Gli invitati lo sanno: la pergamena avvisa che chi gestisce il database può leggerli.
+
+## Correggere una bottiglia dalla console
+
+Dalla console le regole non valgono: si può cambiare tutto. **Prima fai il backup**
+(`node strumenti/backup.mjs`). Console Firebase → Firestore Database → Dati → `bottiglie` → codice
+(la riga di `codici.csv`).
+
+- **Durata sbagliata**: cambia `durataSecondi` in `15724800` (6 mesi), `31536000` (1 anno) o
+  `63072000` (2 anni). L'arrivo è `partenza` + durata e si ricalcola da solo.
+- **Farla arrivare subito**: porta `partenza` indietro, a una data più lontana della durata.
+  **Mai** abbassare `durataSecondi` sotto `3600` su una bottiglia vera: diventerebbe "di prova" e ai
+  lanci successivi offrirebbe solo 1, 2 o 4 minuti.
+- **Annullare un lancio** (messaggio `n` sbagliato): cancella `messaggi/{n}` e metti `viaggio` a
+  `n − 1`. Se era il primo lancio metti `partenza` a null; altrimenti a una data vecchia, così il
+  viaggio precedente risulta arrivato.
+
+I campi devono restare dello stesso tipo: numeri interi senza decimali, `partenza` di tipo
+timestamp. Con un tipo sbagliato la bottiglia resta bloccata finché non lo correggi.
 
 ## Tag NFC: scrivere, controllare, bloccare
 

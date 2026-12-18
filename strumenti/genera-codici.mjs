@@ -6,7 +6,6 @@
 // Opzioni:
 //   --quanti N     bottiglie per gli invitati
 //   --scorta M     bottiglie di scorta (righe con invitato = "scorta")
-//   --giorni G     durata del viaggio, predefinito 365
 //   --prova        una sola bottiglia di prova da 120 secondi (numero P1, P2, ...)
 //   --base-url U   indirizzo del sito; il link è U?b=CODICE
 //   --conferma     senza questa opzione mostra solo il riepilogo e non scrive nulla
@@ -29,6 +28,9 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const COLONNE = ['numero', 'codice', 'url', 'invitato', 'prova'];
+// Durata iniziale: indica solo la famiglia (vera o di prova). Chi lancia sceglie poi
+// 6 mesi / 1 anno / 2 anni (prova: 1 / 2 / 4 minuti), come accettano le regole.
+const DURATA_VERA = 31536000;
 const DURATA_PROVA = 120;
 
 // --- opzioni ---------------------------------------------------------------
@@ -37,7 +39,6 @@ const { values: opz } = parseArgs({
   options: {
     quanti: { type: 'string' },
     scorta: { type: 'string', default: '0' },
-    giorni: { type: 'string', default: '365' },
     prova: { type: 'boolean', default: false },
     'base-url': { type: 'string' },
     conferma: { type: 'boolean', default: false },
@@ -64,8 +65,7 @@ if (!base.pathname.endsWith('/')) base.pathname += '/';
 if (opz.prova && opz.quanti !== undefined) esci('usa --prova da solo, senza --quanti');
 const quanti = opz.prova ? 0 : intero('quanti', opz.quanti, 1);
 const scorta = opz.prova ? 0 : intero('scorta', opz.scorta, 0);
-const giorni = intero('giorni', opz.giorni, 1);
-const durataSecondi = opz.prova ? DURATA_PROVA : giorni * 86400;
+const durataSecondi = opz.prova ? DURATA_PROVA : DURATA_VERA;
 const delTipo = (r) => (r.prova === 'si') === opz.prova; // righe gestite da questa esecuzione
 
 // --- ambiente: emulatore o produzione -------------------------------------
@@ -184,7 +184,7 @@ const mancanti = daControllare.filter((_, i) => !istantanee[i].exists);
 
 console.log(`Ambiente:            ${emulatore ? 'EMULATORE' : 'PRODUZIONE'} (progetto ${progetto})`);
 console.log(`File codici:         ${fileCsv}${esistenti.length ? ` (già ${esistenti.length} righe)` : ' (nuovo)'}`);
-console.log(`Codici nuovi:        ${nuove.length}${opz.prova ? ' (bottiglia di prova, 120 secondi)' : ` (${quanti} invitati + ${scorta} scorta, ${giorni} giorni)`}`);
+console.log(`Codici nuovi:        ${nuove.length}${opz.prova ? ' (bottiglia di prova, 120 secondi)' : ` (${quanti} invitati + ${scorta} scorta)`}`);
 console.log(`Bottiglie da creare: ${mancanti.length} (già presenti: ${daControllare.length - mancanti.length})`);
 console.log(`Esempio di link:     ${base.href}?b=${'•'.repeat(16)}`);
 

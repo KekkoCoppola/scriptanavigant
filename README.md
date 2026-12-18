@@ -2,8 +2,9 @@
 
 Un messaggio in bottiglia per le bomboniere di laurea. Ogni bomboniera ha un tag NFC con un link
 diverso (`https://kekkocoppola.github.io/scriptanavigant/?b=CODICE`). Chi lo apre scrive un
-messaggio su una pergamena, la arrotola, la mette nella bottiglia e la lancia in mare. Per 365
-giorni vede solo la bottiglia che naviga: il messaggio è illeggibile, anche aggirando la grafica.
+messaggio su una pergamena e sceglie quando ritrovarla: fra 6 mesi, 1 anno o 2 anni. Poi la arrotola,
+la mette nella bottiglia e la lancia in mare. Fino all'arrivo vede solo la bottiglia che naviga: il
+messaggio è illeggibile, anche aggirando la grafica.
 Quando la bottiglia arriva a riva si può rileggere il messaggio e lanciarne uno nuovo, e il ciclo
 ricomincia. Nessun login.
 
@@ -25,7 +26,7 @@ La manutenzione annuale è in [MANUTENZIONE.md](MANUTENZIONE.md).
 bottiglie/{codice}                 codice: 16 caratteri [A-Za-z0-9]
   viaggio        int               0 = mai lanciata; n = numero dell'ultimo messaggio
   partenza       timestamp | null  ora del server del lancio
-  durataSecondi  int               365 giorni (120 secondi per le bottiglie di prova)
+  durataSecondi  int               scelta al lancio: 182, 365 o 730 giorni (prova: 60, 120 o 240 s)
 
 bottiglie/{codice}/messaggi/{n}    n = 1, 2, 3, ...
   testo          string            da 1 a 2000 caratteri
@@ -38,7 +39,8 @@ bottiglie/{codice}/messaggi/{n}    n = 1, 2, 3, ...
   dal sito (le crea solo `strumenti/genera-codici.mjs`).
 - Il messaggio `n` si legge solo se `n < viaggio`, oppure se `n == viaggio` e la bottiglia è arrivata.
 - Un lancio è una scrittura atomica: crea il messaggio `viaggio + 1` e aggiorna la bottiglia con
-  `viaggio + 1` e `partenza = ora del server`. È permesso solo alla prima volta o dopo l'arrivo.
+  `viaggio + 1`, `partenza = ora del server` e `durataSecondi` scelta tra le tre della sua famiglia
+  (di prova se la durata attuale è sotto un'ora, altrimenti vera). È permesso solo alla prima volta o dopo l'arrivo.
 - Messaggi e bottiglie non si modificano né si cancellano. Ogni altro percorso è chiuso.
 
 ## Struttura
@@ -127,7 +129,7 @@ In produzione usano la chiave di servizio `~/.scriptanavigant/chiave-servizio.js
 viene mai stampata. Con `FIRESTORE_EMULATOR_HOST` impostata lavorano sull'emulatore. Senza
 `--conferma` mostrano solo il riepilogo e non scrivono nulla.
 
-- `genera-codici.mjs --quanti N [--scorta M] [--giorni G] --base-url URL`: crea i codici in
+- `genera-codici.mjs --quanti N [--scorta M] --base-url URL`: crea i codici in
   `~/.scriptanavigant/codici.csv` e poi le bottiglie. `--prova` crea una bottiglia da 120 secondi.
   Non sovrascrive mai una bottiglia esistente; rilanciato con le stesse opzioni completa solo
   quelle mancanti.
