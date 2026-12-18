@@ -14,7 +14,7 @@
     "test": "npm run test:stato && npm run test:mondo && npm run test:regole",
     "test:stato": "node --test test/stato.test.mjs",
     "test:mondo": "node --test test/mondo.test.mjs",
-    "test:regole": "firebase emulators:exec --only firestore --project demo-scriptanavigant \"node --test test/regole.test.mjs\"",
+    "test:regole": "firebase emulators:exec --only firestore --project demo-scriptanavigant \"node --test --test-concurrency=1 test/regole.test.mjs test/strumenti.test.mjs\"",
     "emulatore": "firebase emulators:start --only firestore --project demo-scriptanavigant"
   },
   "devDependencies": {

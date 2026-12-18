@@ -27,11 +27,20 @@ bottiglie/{codice}                 codice: 16 caratteri [A-Za-z0-9]
   viaggio        int               0 = mai lanciata; n = numero dell'ultimo messaggio
   partenza       timestamp | null  ora del server del lancio
   durataSecondi  int               scelta al lancio: 182, 365 o 730 giorni (prova: 60, 120 o 240 s)
+  mare           string            id della sua voce nel registro del mare (solo bottiglie vere)
 
 bottiglie/{codice}/messaggi/{n}    n = 1, 2, 3, ...
   testo          string            da 1 a 2000 caratteri
   creato         timestamp         ora del server
+
+mare/{id}                          registro pubblico: id casuale di 20 caratteri, non deriva dal codice
+  partenza       timestamp | null  copia della partenza della bottiglia
+  durataSecondi  int               copia della durata
 ```
+
+Il registro serve solo alla grafica del viaggio: sullo sfondo si vedono le bottiglie degli altri
+in mare in quel momento (fino a 19, ognuna sempre nello stesso posto) e il contatore
+"Bottiglie in mare: N". Non contiene codici né testi.
 
 ### Regole, in breve
 
@@ -41,6 +50,9 @@ bottiglie/{codice}/messaggi/{n}    n = 1, 2, 3, ...
 - Un lancio è una scrittura atomica: crea il messaggio `viaggio + 1` e aggiorna la bottiglia con
   `viaggio + 1`, `partenza = ora del server` e `durataSecondi` scelta tra le tre della sua famiglia
   (di prova se la durata attuale è sotto un'ora, altrimenti vera). È permesso solo alla prima volta o dopo l'arrivo.
+- Il registro `mare` si legge e si elenca; il sito aggiorna solo `partenza` (ora del server) e
+  `durataSecondi` (una delle tre vere), nella stessa scrittura del lancio. Le voci le crea solo
+  uno script; il campo `mare` della bottiglia non si cambia dal sito.
 - Messaggi e bottiglie non si modificano né si cancellano. Ogni altro percorso è chiuso.
 
 ## Struttura
@@ -61,7 +73,7 @@ docs/                  sito pubblicato
   vendor/three.js      parti di Three.js usate dal mondo, impacchettate
 firestore.rules        regole di sicurezza
 test/                  test dello stato, del mondo (logica pura) e delle regole
-strumenti/             genera-codici, backup, impacchetta-firebase, impacchetta-three
+strumenti/             genera-codici, collega-mare, backup, impacchetta-firebase, impacchetta-three
 ```
 
 ## Sviluppo in locale
@@ -84,7 +96,8 @@ node strumenti/genera-codici.mjs --prova --base-url http://localhost:8000/ --con
 ```
 
 Modalità demo, senza rete (funziona anche sul sito pubblicato):
-`?demo=pergamena` (`&esito=errore`), `?demo=lancio`, `?demo=viaggio&p=0.4`,
+`?demo=pergamena` (`&esito=errore`), `?demo=lancio`, `?demo=viaggio&p=0.4` (`&altre=0..19` bottiglie
+degli altri sullo sfondo, `&altre=errore` registro illeggibile),
 `?demo=spiaggia` (`&testo=...`, `&esito=errore`), `?demo=errore&tipo=mancante|non-valido|rete|servizio`.
 Si combinano con `&semplice` per vedere le scene senza 3D.
 
@@ -132,7 +145,10 @@ viene mai stampata. Con `FIRESTORE_EMULATOR_HOST` impostata lavorano sull'emulat
 - `genera-codici.mjs --quanti N [--scorta M] --base-url URL`: crea i codici in
   `~/.scriptanavigant/codici.csv` e poi le bottiglie. `--prova` crea una bottiglia da 120 secondi.
   Non sovrascrive mai una bottiglia esistente; rilanciato con le stesse opzioni completa solo
-  quelle mancanti.
+  quelle mancanti. Collega le bottiglie vere al registro del mare.
+- `collega-mare.mjs`: collega al registro del mare le bottiglie vere che non lo sono (quelle create
+  prima del registro) e ripara i collegamenti rotti, per esempio dopo un ripristino. Rilanciarlo non
+  cambia nulla.
 - `backup.mjs`: salva bottiglie e messaggi in `~/.scriptanavigant/backup/AAAA-MM-GG.json`.
   `--ripristina FILE [--conferma]` ricrea solo i documenti mancanti.
 - `impacchetta-firebase.mjs` (`npm run impacchetta`): rigenera `docs/vendor/firebase.js`.

@@ -14,6 +14,8 @@
 //   - Salva PRIMA il CSV, POI crea le bottiglie: se si interrompe, rilanciandolo
 //     con le stesse opzioni completa solo quelle mancanti.
 //   - Non sovrascrive mai una bottiglia esistente (usa create, che fallisce se esiste).
+//   - Collega ogni bottiglia vera al registro pubblico del mare (strumenti/mare.mjs);
+//     quelle già collegate restano come sono, quelle di prova restano fuori.
 //   - Se la variabile FIRESTORE_EMULATOR_HOST è impostata lavora sull'emulatore
 //     (progetto demo-scriptanavigant) e scrive in ~/.scriptanavigant/emulatore/.
 //   - In produzione usa la chiave ~/.scriptanavigant/chiave-servizio.json, che non viene mai stampata.
@@ -25,6 +27,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { initializeApp, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { collegaMare } from './mare.mjs';
 
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const COLONNE = ['numero', 'codice', 'url', 'invitato', 'prova'];
@@ -211,3 +214,9 @@ for (const r of mancanti) {
   }
 }
 console.log(`Bottiglie create: ${create}${giaPresenti ? `, già presenti e lasciate intatte: ${giaPresenti}` : ''}`);
+
+if (!opz.prova) {
+  let collegate = 0;
+  for (const r of daControllare) if (await collegaMare(db, r.codice) === 'collegata') collegate++;
+  console.log(`Collegate al registro del mare: ${collegate}`);
+}

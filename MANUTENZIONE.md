@@ -53,6 +53,21 @@ Dalla console le regole non valgono: si può cambiare tutto. **Prima fai il back
 I campi devono restare dello stesso tipo: numeri interi senza decimali, `partenza` di tipo
 timestamp. Con un tipo sbagliato la bottiglia resta bloccata finché non lo correggi.
 
+Ogni bottiglia vera ha anche il campo `mare`: l'id della sua voce nel registro `mare`, che decide
+solo se e quanto a lungo la si vede sullo sfondo del viaggio degli altri. Se cambi `partenza` o
+`durataSecondi` di una bottiglia, copia gli stessi valori nella sua voce `mare/{id}`; se annulli il
+primo lancio, metti a null anche la `partenza` della voce. **Mai** cancellare una voce `mare` né il
+campo `mare` di una bottiglia: con il campo e senza la voce i lanci di quella bottiglia fallirebbero.
+Se succede, `node strumenti/collega-mare.mjs --conferma` ricrea le voci mancanti.
+
+## Registro del mare
+
+Le bottiglie create prima del registro non sono collegate: una volta sola, dopo aver pubblicato
+le regole, lancia `node strumenti/collega-mare.mjs` (riepilogo) e poi con `--conferma`.
+`genera-codici.mjs` collega da solo le bottiglie nuove. Dopo un ripristino dal backup
+(`backup.mjs --ripristina`) rilancia `collega-mare.mjs --conferma`: il backup non contiene il
+registro, che si ricostruisce dalle bottiglie.
+
 ## Tag NFC: scrivere, controllare, bloccare
 
 1. **Scrivere** (Android, app NFC Tools): Scrivi → Aggiungi un record → URL/URI → incolla il link
