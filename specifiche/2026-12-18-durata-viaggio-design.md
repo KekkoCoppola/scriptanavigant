@@ -24,7 +24,10 @@ sono login né notifiche).
 
 - Una data libera a calendario o altre durate.
 - Notifiche, promemoria, "Aggiungi al calendario" (idea per più avanti).
-- Strumenti di manutenzione per correggere una bottiglia (domanda separata).
+- Script di manutenzione per correggere una bottiglia: l'utente corregge dalla console Firebase.
+  MANUTENZIONE.md spiega come (durata sbagliata, far arrivare subito spostando `partenza` indietro,
+  annullare un lancio), con l'avvertenza di non abbassare `durataSecondi` sotto un'ora su una
+  bottiglia vera: diventerebbe di prova.
 
 ## Anti-obiettivi
 
