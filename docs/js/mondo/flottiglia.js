@@ -26,7 +26,8 @@ export function creaFlottiglia(mondo) {
   const geoTappo = new THREE.CylinderGeometry(0.0175, 0.0145, 0.04, 8).translate(0, 0.302, 0);
   const geoCarta = new THREE.CylinderGeometry(0.0108, 0.0108, 0.15, 8).translate(0, 0.1, 0);
   const matVetro = new THREE.MeshStandardMaterial({
-    color: 0xf0fbf7, emissive: 0x2f5552, roughness: 0.2, metalness: 0, transparent: true, opacity: 0.8, depthWrite: false,
+    // vetro acquamarina scuro e quasi opaco: chiaro e trasparente sparirebbe sul mare chiaro dell'orizzonte
+    color: 0x3f9488, emissive: 0x0b2a28, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, depthWrite: false,
   });
   const matTappo = new THREE.MeshStandardMaterial({ color: 0xb88553, roughness: 0.9 });
   const matCarta = new THREE.MeshStandardMaterial({ color: 0xf3e6c4, roughness: 0.85 });
@@ -66,7 +67,7 @@ export function creaFlottiglia(mondo) {
       qGiro.setFromAxisAngle(SU, indice * 0.9 + 0.2 * Math.sin(t * 0.3 + indice));
       q.copy(qOnda).multiply(qGiro).multiply(DISTESA);
       // più in alto della propria (0,014): da lontano il mare copre il vetro e resterebbe solo il tappo
-      centro.set(x, g.y + 0.04 * p.scala, z);
+      centro.set(x, g.y + 0.06 * p.scala, z);
       pos.set(0, -MEZZO * p.scala, 0).applyQuaternion(q).add(centro);
       scala.setScalar(p.scala);
       m4.compose(pos, q, scala);
