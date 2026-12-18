@@ -6,7 +6,7 @@ import * as THREE from '../../vendor/three.js';
 import { flussoPergamena } from '../mondo/flussi.js';
 import { creaAptica } from '../mondo/aptica.js';
 import { creaFoglio, cartaImmagine } from '../mondo/foglio.js';
-import { NOTA_PRIVACY } from '../scene/pergamena.js';
+import { NOTA_PRIVACY, creaSceltaDurata } from '../scene/pergamena.js';
 import { SFILATA_PERGAMENA as SFILATA } from '../mondo/bottiglia.js';
 import {
   creaAnimatore, creaGuidaGesto, pixelPerDistanzaInMano, rettangoloFoglio as misura,
@@ -93,7 +93,17 @@ export function monta(contenitore, contesto, azioni) {
   nota.id = 'nota-privacy';
   nota.className = 'nota';
   nota.textContent = NOTA_PRIVACY;
-  foglio.append(etichetta, testo, contatore, avviso, azioniRiga, nota);
+  const sceltaDurata = creaSceltaDurata(contesto.durate ?? [], {
+    scegli: (secondi) => arrotolaESalva(secondi),
+    modifica: () => {
+      sceltaDurata.nascondi();
+      azioniRiga.hidden = false;
+      testo.readOnly = false;
+      aggiornaContatore();
+      testo.focus({ preventScroll: true });
+    },
+  });
+  foglio.append(etichetta, testo, contatore, avviso, azioniRiga, sceltaDurata.elemento, nota);
 
   const stato = document.createElement('p');
   stato.className = 'avviso-mondo stato-pergamena';
@@ -268,9 +278,18 @@ export function monta(contenitore, contesto, azioni) {
   }
 
   // --- 4. conferma: si arrotola e si salva ---------------------------------------------------------
-  foglio.addEventListener('submit', async (ev) => {
+  // "Conferma" non arrotola subito: prima si sceglie quando la bottiglia approda.
+  foglio.addEventListener('submit', (ev) => {
     ev.preventDefault();
+    if (testo.value.trim() === '' || flusso.stato !== 'scrittura') return;
+    testo.readOnly = true;
+    azioniRiga.hidden = true;
+    sceltaDurata.mostra();
+  });
+
+  async function arrotolaESalva(durataSecondi) {
     if (testo.value.trim() === '' || !flusso.invia('conferma')) return;
+    sceltaDurata.abilita(false);
     const scritto = testo.value;
     testo.readOnly = true;
     aggiornaContatore();
@@ -293,7 +312,7 @@ export function monta(contenitore, contesto, azioni) {
     stato.textContent = 'Salvataggio…';
 
     try {
-      await azioni.lancia(scritto);
+      await azioni.lancia(scritto, durataSecondi);
       if (!attivo) return;
       flusso.invia('riesce');
       stato.textContent = '';
@@ -308,9 +327,11 @@ export function monta(contenitore, contesto, azioni) {
       if (!attivo) return;
       avviso.textContent = e?.message || 'Invio non riuscito. Il testo è al sicuro: riprova.';
       testo.value = scritto;
+      sceltaDurata.nascondi();
+      azioniRiga.hidden = false;
       apriFoglio();
     }
-  });
+  }
 
   // --- partenza ------------------------------------------------------------------------------------
   if (flusso.stato === 'attesa') {

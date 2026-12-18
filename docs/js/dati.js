@@ -77,13 +77,13 @@ export async function leggiMessaggio(codice, numero) {
 
 /**
  * Lancia un messaggio: UNA sola scrittura atomica che crea messaggi/{viaggio+1}
- * e aggiorna viaggio e partenza, con l'ora del server.
+ * e aggiorna viaggio, partenza (ora del server) e durataSecondi scelta da chi lancia.
  */
-export async function lancia(codice, viaggioAttuale, testo) {
+export async function lancia(codice, viaggioAttuale, testo, durataSecondi) {
   try {
     const b = writeBatch(database());
     b.set(messaggioRef(codice, viaggioAttuale + 1), { testo, creato: serverTimestamp() });
-    b.update(bottigliaRef(codice), { viaggio: viaggioAttuale + 1, partenza: serverTimestamp() });
+    b.update(bottigliaRef(codice), { viaggio: viaggioAttuale + 1, partenza: serverTimestamp(), durataSecondi });
     await b.commit();
   } catch (e) {
     throw traduci(e);

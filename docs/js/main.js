@@ -1,6 +1,6 @@
 // Avvio e cambio scena. Collega stato (puro), dati (Firestore) e scene (grafica).
 
-import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA } from './stato.js';
+import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata } from './stato.js';
 import * as caricamento from './scene/caricamento.js';
 import * as pergamena from './scene/pergamena.js';
 import * as lancio from './scene/lancio.js';
@@ -201,20 +201,24 @@ async function avvia(codice) {
 
   function mostraPergamena(avviso = null) {
     clearTimeout(timer);
-    mostra('pergamena', { viaggio: bottiglia.viaggio, errore: avviso, bozza: leggiBozza() }, {
+    mostra('pergamena', {
+      viaggio: bottiglia.viaggio, errore: avviso, bozza: leggiBozza(),
+      durate: opzioniDurata(bottiglia.durataSecondi, Date.now()),
+    }, {
       salvaBozza,
       lancia,
       avanti: () => carica(), // "torna alla spiaggia" quando si sta scrivendo un nuovo messaggio
     });
   }
 
-  async function lancia(testo) {
+  async function lancia(testo, durataSecondi) {
     if (typeof testo !== 'string' || !testo.trim()) throw new Error('Scrivi qualcosa prima di lanciare la bottiglia.');
+    if (!Number.isInteger(durataSecondi)) throw new Error('Scegli quando vuoi ritrovare la bottiglia.');
     if (testo.length > LUNGHEZZA_MASSIMA) throw new Error(`Il messaggio può avere al massimo ${LUNGHEZZA_MASSIMA} caratteri.`);
     salvaBozza(testo);
     const viaggioAttuale = bottiglia.viaggio;
     try {
-      await dati.lancia(codice, viaggioAttuale, testo);
+      await dati.lancia(codice, viaggioAttuale, testo, durataSecondi);
     } catch (e) {
       if (e.tipo === 'rete') throw new Error('Non sei connesso a internet. Il testo è al sicuro: riprova quando torna la connessione.');
       if (e.tipo === 'permesso') {

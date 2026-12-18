@@ -90,3 +90,50 @@ export function monta(contenitore, contesto, azioni) {
 
   return function smonta() { attivo = false; };
 }
+
+const FORMATO_ARRIVO = { day: 'numeric', month: 'short', year: 'numeric' };
+
+/**
+ * Riga "Quando vuoi ritrovarla?": un pulsante per durata (etichetta + data d'arrivo)
+ * e "‹ Modifica il messaggio". Usata dalla pergamena semplice e da quella 3D.
+ * @param {{ secondi: number, etichetta: string, arrivo: Date }[]} durate
+ * @param {{ scegli: (secondi: number) => void, modifica: () => void }} azioniScelta
+ */
+export function creaSceltaDurata(durate, { scegli, modifica }) {
+  const elemento = document.createElement('div');
+  elemento.className = 'scelta-durata';
+  elemento.hidden = true;
+  const domanda = document.createElement('p');
+  domanda.className = 'domanda-durata';
+  domanda.textContent = 'Quando vuoi ritrovarla?';
+  const riga = document.createElement('div');
+  riga.className = 'azioni durate';
+  const pulsanti = durate.map((o) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const nome = document.createElement('span');
+    nome.className = 'nome-durata';
+    nome.textContent = o.etichetta;
+    const data = document.createElement('span');
+    data.className = 'arrivo-durata';
+    data.textContent = o.arrivo.toLocaleDateString('it-IT', FORMATO_ARRIVO);
+    b.append(nome, data);
+    b.addEventListener('click', () => scegli(o.secondi));
+    return b;
+  });
+  riga.append(...pulsanti);
+  const torna = document.createElement('button');
+  torna.type = 'button';
+  torna.className = 'secondario modifica';
+  torna.textContent = '‹ Modifica il messaggio';
+  torna.addEventListener('click', () => modifica());
+  elemento.append(domanda, riga, torna);
+
+  const abilita = (si) => { for (const b of [...pulsanti, torna]) b.disabled = !si; };
+  return {
+    elemento,
+    abilita,
+    mostra() { abilita(true); elemento.hidden = false; pulsanti[0]?.focus({ preventScroll: true }); },
+    nascondi() { elemento.hidden = true; },
+  };
+}

@@ -6,6 +6,8 @@
 //   ?demo=spiaggia                (&testo=... messaggio qualsiasi, &esito=errore precedenti mancanti)
 //   ?demo=errore&tipo=rete        tipo: mancante | non-valido | rete | servizio
 
+import { opzioniDurata } from './stato.js';
+
 const ANNO_MS = 365 * 24 * 3600 * 1000;
 const attendi = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,7 +29,7 @@ export function avvia(mostra, parametri) {
   let bozza = '';
   if (parametri.has('testo')) MESSAGGIO.testo = parametri.get('testo');
 
-  const pergamena = (viaggio = 0) => mostra('pergamena', { viaggio, bozza }, {
+  const pergamena = (viaggio = 0) => mostra('pergamena', { viaggio, bozza, durate: opzioniDurata(ANNO_MS / 1000, Date.now()) }, {
     salvaBozza: (t) => { bozza = t; },
     lancia: async () => {
       await attendi(800);

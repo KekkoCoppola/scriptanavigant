@@ -369,6 +369,26 @@
   border-color: rgba(98, 60, 22, 0.66);
 }
 .foglio .nota { margin: 0.65rem 0 0; flex: 0 0 auto; }
+.foglio [hidden] { display: none !important; }
+/* Scelta della durata: tre pulsanti affiancati, nome sopra e data d'arrivo sotto. */
+.foglio .scelta-durata { flex: 0 0 auto; margin-top: 0.7rem; }
+.foglio .domanda-durata { margin: 0; font-style: italic; font-weight: 700; text-align: center; }
+.foglio .azioni.durate { flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin-top: 0.5rem; }
+.foglio .azioni.durate button {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.45rem 0.4rem 0.4rem;
+}
+.foglio .azioni.durate button::before { position: absolute; top: 0.4rem; left: 0.4rem; }
+.foglio .arrivo-durata { font-size: 0.76rem; font-weight: 400; opacity: 0.78; white-space: nowrap; }
+.foglio .scelta-durata .modifica { margin-top: 0.6rem; }
+@media (max-width: 360px) {
+  .foglio .azioni.durate { flex-wrap: wrap; }
+  .foglio .azioni.durate button { flex-basis: 100%; }
+}
 .stato-pergamena {
   position: absolute;
   left: 0;
