@@ -24,7 +24,9 @@ export {
   getFirestore,
   connectFirestoreEmulator,
   doc,
+  collection,
   getDoc,
+  getDocs,
   writeBatch,
   serverTimestamp,
 } from 'firebase/firestore/lite';

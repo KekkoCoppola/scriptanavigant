@@ -1,6 +1,6 @@
 // Avvio e cambio scena. Collega stato (puro), dati (Firestore) e scene (grafica).
 
-import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata } from './stato.js';
+import { calcolaStato, codiceValido, LUNGHEZZA_MASSIMA, opzioniDurata, bottiglieInMare } from './stato.js';
 import * as caricamento from './scene/caricamento.js';
 import * as pergamena from './scene/pergamena.js';
 import * as lancio from './scene/lancio.js';
@@ -218,7 +218,7 @@ async function avvia(codice) {
     salvaBozza(testo);
     const viaggioAttuale = bottiglia.viaggio;
     try {
-      await dati.lancia(codice, viaggioAttuale, testo, durataSecondi);
+      await dati.lancia(codice, viaggioAttuale, testo, durataSecondi, bottiglia.mare);
     } catch (e) {
       if (e.tipo === 'rete') throw new Error('Non sei connesso a internet. Il testo è al sicuro: riprova quando torna la connessione.');
       if (e.tipo === 'permesso') {
@@ -244,6 +244,7 @@ async function avvia(codice) {
     mostra('viaggio', {
       viaggio: bottiglia.viaggio, partenza: bottiglia.partenza,
       arrivo: stato.arrivo, progresso: stato.progresso, errore: avviso,
+      inMare: dati.leggiMare().then((voci) => voci && bottiglieInMare(voci, bottiglia.mare, Date.now())),
     });
     programma(stato.arrivo.getTime() - Date.now() + 500);
   }

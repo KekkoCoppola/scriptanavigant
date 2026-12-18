@@ -44,10 +44,17 @@ export function avvia(mostra, parametri) {
 
   const lancio = (viaggio = 1) => mostra('lancio', { viaggio }, { avanti: () => inViaggio(viaggio, 0) });
 
+  // ?altre=N (0-19): N bottiglie degli altri sullo sfondo; ?altre=errore: registro illeggibile.
+  const altreInMare = () => {
+    if (!parametri.has('altre') || parametri.get('altre') === 'errore') return Promise.resolve(null);
+    const n = Math.min(19, Math.max(0, Math.trunc(Number(parametri.get('altre'))) || 0));
+    return Promise.resolve({ posti: Array.from({ length: n }, (_, i) => i), totale: n + 1 });
+  };
+
   const inViaggio = (viaggio, p) => {
     const progresso = Math.min(0.999, Math.max(0, Number.isFinite(p) ? p : 0.4));
     const partenza = new Date(Date.now() - progresso * ANNO_MS);
-    mostra('viaggio', { viaggio, partenza, arrivo: new Date(partenza.getTime() + ANNO_MS), progresso });
+    mostra('viaggio', { viaggio, partenza, arrivo: new Date(partenza.getTime() + ANNO_MS), progresso, inMare: altreInMare() });
   };
 
   const spiaggia = () => mostra('spiaggia', {

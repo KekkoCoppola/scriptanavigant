@@ -3,7 +3,7 @@
 
 import {
   initializeApp, getFirestore, connectFirestoreEmulator,
-  doc, getDoc, writeBatch, serverTimestamp,
+  doc, collection, getDoc, getDocs, writeBatch, serverTimestamp,
 } from '../vendor/firebase.js';
 import { CONFIGURAZIONE, EMULATORE } from './config.js';
 
@@ -54,7 +54,10 @@ export async function leggiBottiglia(codice) {
     const s = await getDoc(bottigliaRef(codice));
     if (!s.exists()) return null;
     const d = s.data();
-    return { viaggio: d.viaggio, partenza: d.partenza ? d.partenza.toDate() : null, durataSecondi: d.durataSecondi };
+    return {
+      viaggio: d.viaggio, partenza: d.partenza ? d.partenza.toDate() : null, durataSecondi: d.durataSecondi,
+      mare: typeof d.mare === 'string' ? d.mare : null,
+    };
   } catch (e) {
     throw traduci(e);
   }
@@ -78,14 +81,33 @@ export async function leggiMessaggio(codice, numero) {
 /**
  * Lancia un messaggio: UNA sola scrittura atomica che crea messaggi/{viaggio+1}
  * e aggiorna viaggio, partenza (ora del server) e durataSecondi scelta da chi lancia.
+ * Se la bottiglia è collegata al registro pubblico (mareId), aggiorna anche la sua voce.
  */
-export async function lancia(codice, viaggioAttuale, testo, durataSecondi) {
+export async function lancia(codice, viaggioAttuale, testo, durataSecondi, mareId = null) {
   try {
     const b = writeBatch(database());
     b.set(messaggioRef(codice, viaggioAttuale + 1), { testo, creato: serverTimestamp() });
     b.update(bottigliaRef(codice), { viaggio: viaggioAttuale + 1, partenza: serverTimestamp(), durataSecondi });
+    if (mareId) b.update(doc(database(), 'mare', mareId), { partenza: serverTimestamp(), durataSecondi });
     await b.commit();
   } catch (e) {
     throw traduci(e);
+  }
+}
+
+/**
+ * Registro pubblico del mare: una voce anonima per bottiglia (nessun codice, nessun testo).
+ * Serve solo alla grafica del viaggio: con qualsiasi errore restituisce null, mai un'eccezione.
+ * @returns {Promise<{ id: string, partenza: Date|null, durataSecondi: number }[] | null>}
+ */
+export async function leggiMare() {
+  try {
+    const s = await getDocs(collection(database(), 'mare'));
+    return s.docs.map((d) => {
+      const v = d.data();
+      return { id: d.id, partenza: v.partenza ? v.partenza.toDate() : null, durataSecondi: v.durataSecondi };
+    });
+  } catch {
+    return null;
   }
 }
