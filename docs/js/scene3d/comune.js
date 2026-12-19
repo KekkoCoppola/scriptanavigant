@@ -137,6 +137,7 @@ export function creaGuidaGesto(contenitore) {
   barra.className = 'invito';
   barra.hidden = true;
   const testo = document.createElement('p');
+  testo.className = 'cartiglio';
   barra.append(testo);
 
   const segno = document.createElement('div');

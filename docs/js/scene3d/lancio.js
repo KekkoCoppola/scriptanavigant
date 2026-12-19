@@ -55,7 +55,7 @@ export function monta(contenitore, contesto, azioni) {
   const guida = creaGuidaGesto(contenitore);
 
   const stato = document.createElement('p');
-  stato.className = 'avviso-mondo stato-pergamena in-basso';
+  stato.className = 'avviso-mondo cartiglio stato-pergamena in-basso';
   stato.setAttribute('role', 'status');
 
   contenitore.append(titolo, superficie, stato);

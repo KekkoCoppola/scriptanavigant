@@ -13,7 +13,7 @@ export function monta(contenitore, contesto, azioni) {
 
   const info = TESTI[contesto.errore?.tipo] ?? TESTI.servizio;
   const pannello = document.createElement('section');
-  pannello.className = 'pannello-mondo';
+  pannello.className = 'pannello-mondo cartiglio';
   const titolo = document.createElement('h1');
   titolo.textContent = info.titolo;
   const testo = document.createElement('p');

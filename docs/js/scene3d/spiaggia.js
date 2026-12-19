@@ -39,7 +39,7 @@ function raccogliMessaggi(arrivato, precedenti = []) {
 function creaFrecciaNav(verso, etichetta) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'freccia-pergamena';
+  btn.className = 'freccia-pergamena tondo';
   btn.setAttribute('aria-label', etichetta);
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
@@ -109,7 +109,7 @@ export function monta(contenitore, contesto, azioni) {
   navPergamene.hidden = true;
   const frecciaSx = creaFrecciaNav('sinistra', 'Pergamena precedente');
   const indicatore = document.createElement('span');
-  indicatore.className = 'indicatore-pergamene';
+  indicatore.className = 'indicatore-pergamene cartiglio piccolo';
   indicatore.setAttribute('aria-live', 'polite');
   const frecciaDx = creaFrecciaNav('destra', 'Pergamena successiva');
   navPergamene.append(frecciaSx, indicatore, frecciaDx);
@@ -120,6 +120,7 @@ export function monta(contenitore, contesto, azioni) {
   scelte.className = 'invito scelte';
   scelte.hidden = true;
   const scelteTesto = document.createElement('p');
+  scelteTesto.className = 'cartiglio';
   scelteTesto.textContent = 'La bottiglia è di nuovo sulla spiaggia';
   const scelteAzioni = document.createElement('div');
   scelteAzioni.className = 'scelte-azioni';

@@ -106,7 +106,7 @@ export function monta(contenitore, contesto, azioni) {
   foglio.append(etichetta, testo, contatore, avviso, azioniRiga, sceltaDurata.elemento, nota);
 
   const stato = document.createElement('p');
-  stato.className = 'avviso-mondo stato-pergamena';
+  stato.className = 'avviso-mondo cartiglio stato-pergamena';
   stato.setAttribute('role', 'status');
 
   contenitore.append(titolo, superficie, foglio, stato);
@@ -131,6 +131,8 @@ export function monta(contenitore, contesto, azioni) {
   };
   aggiornaContatore();
   adattaAltezza();
+  // col corsivo del sito le righe vanno a capo in altri punti: si rimisura quando arriva
+  document.fonts?.ready.then(() => { if (attivo) adattaAltezza(); });
   testo.addEventListener('input', () => {
     azioni.salvaBozza(testo.value);
     if (avviso.textContent) avviso.textContent = '';

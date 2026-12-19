@@ -1,4 +1,5 @@
-/* Mondo 3D: il canvas fisso dietro l'interfaccia. Attivo solo con la classe .con-mondo sul body. */
+/* Mondo 3D: il canvas fisso dietro l'interfaccia. Attivo solo con la classe .con-mondo sul body.
+   Qui ci sono solo posizioni e parti 3D: legno, pergamena e caratteri stanno in base.css. */
 
 #mondo { display: none; }
 
@@ -48,58 +49,23 @@
 }
 .con-mondo main#scena.su-mondo > * { pointer-events: auto; }
 
-/* Pannello leggibile sopra il mondo (errori, messaggi precedenti) */
-.pannello-mondo {
-  --testo: #1d2a33;
-  --accento: #1f5f7a;
-  --tenue: #5b6b74;
-  --errore: #9b1c1c;
-  color: var(--testo);
-  background: rgba(251, 246, 234, 0.95);
-  border-radius: 1rem;
-  padding: 1.25rem;
-  box-shadow: 0 12px 40px rgba(16, 40, 56, 0.28);
-}
+/* Errori: un foglio al centro */
 .pannello-mondo {
   width: min(100%, 34rem);
   margin: auto 0;
+  padding: 1.25rem 2rem 1.5rem;
   animation: comparsa 0.35s ease-out;
 }
+.pannello-mondo p { font: 400 1.15rem/1.4 var(--stampa); }
 
-.avviso-mondo {
-  margin: auto 0;
-  color: #fff;
-  font-weight: 600;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-}
+.avviso-mondo { max-width: min(100%, 34rem); margin: auto 0; }
 
 .invito {
   margin-bottom: 1.5rem;
   text-align: center;
   animation: comparsa 0.6s ease-out;
 }
-.invito p {
-  margin: 0 0 0.55rem;
-  color: #fff;
-  font-weight: 600;
-  letter-spacing: 0.015em;
-  text-shadow: 0 2px 10px rgba(8, 22, 34, 0.72), 0 1px 3px rgba(0, 0, 0, 0.55);
-}
-.invito button {
-  color: #16242e;
-  background: rgba(255, 252, 245, 0.94);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 999px;
-  padding: 0.65rem 1.4rem;
-  box-shadow: 0 8px 26px rgba(10, 28, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-}
-.invito button:active {
-  transform: scale(0.97);
-}
-.invito[hidden] { display: none; }
+.invito .cartiglio { margin-bottom: 0.75rem; }
 
 /* Pulsante audio, in alto a destra */
 .audio {
@@ -107,20 +73,6 @@
   top: max(0.75rem, env(safe-area-inset-top));
   right: 0.75rem;
   z-index: 2;
-  width: 2.75rem;
-  height: 2.75rem;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  place-items: center;
-  color: #16242e;
-  background: rgba(255, 252, 245, 0.78);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  box-shadow: 0 4px 16px rgba(10, 28, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 .audio svg { width: 1.4rem; height: 1.4rem; }
 .con-mondo .demo { top: auto; bottom: 0; }
@@ -148,16 +100,7 @@
   inset: 0;
   touch-action: none;
 }
-.superficie[hidden] { display: none; }
 .con-mondo main#scena.su-mondo > .invito { position: relative; z-index: 1; }
-.invito .secondario {
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  background: rgba(12, 28, 42, 0.32);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
-}
 
 /* Segno guida minimale per le gesture (freccia snella o cerchio tocco) */
 .con-mondo main#scena.su-mondo > .invito,
@@ -241,10 +184,6 @@
 /* Il foglio: la stessa carta giallastra del rotolo 3D (immagine impostata dallo script).
    Altezza compatta iniziale (5 righe) che si espande col messaggio, restando sopra la tastiera. */
 .foglio {
-  --testo: #36220c;
-  --accento: #5e2214;
-  --tenue: #5c3d1b;
-  --errore: #8b1a14;
   position: absolute;
   top: calc(3.75rem + env(safe-area-inset-top));
   left: 0;
@@ -254,10 +193,11 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding: 1.2rem 1.25rem 1rem;
-  overflow: hidden;
-  color: var(--testo);
-  background-color: #e2be67;
+  padding: 1.1rem 1.25rem 1rem;
+  overflow: hidden auto; /* su uno schermo basso si scorre: i tasti restano raggiungibili */
+  overscroll-behavior: contain;
+  scrollbar-color: rgba(92, 52, 14, 0.5) transparent;
+  background-color: var(--carta);
   background-size: 100% 100%;
   border-radius: 3px;
   box-shadow: 0 14px 40px rgba(40, 24, 8, 0.35);
@@ -270,173 +210,64 @@
   opacity: 1;
   transition: opacity 0.25s ease;
 }
-.foglio label { font-weight: 600; letter-spacing: 0.02em; flex: 0 0 auto; }
-.foglio textarea {
+.foglio > * { flex: 0 0 auto; }
+.foglio textarea,
+.foglio .messaggio {
   flex: 0 1 auto;
   min-height: calc(5 * 1.75rem + 0.4rem);
+  margin: 0;
   padding: 0.2rem 0.1rem;
-  font-family: "Segoe Print", "Bradley Hand", "Snell Roundhand", cursive;
-  font-size: 1.1rem;
-  line-height: 1.75rem;
-  color: #2c1a08;
-  background: transparent;
-  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), rgba(110, 62, 16, 0.24) calc(1.75rem - 1px) 1.75rem);
-  background-attachment: local;
-  background-position: 0 0.2rem;
+  background: transparent repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), rgba(110, 62, 16, 0.24) calc(1.75rem - 1px) 1.75rem) local 0 0.2rem;
   border: none;
   border-radius: 0;
   resize: none;
   overflow-y: auto;
-  box-shadow: none;
 }
-.foglio textarea:focus { outline: none; }
-.foglio textarea:focus-visible { background-color: transparent; }
-.foglio .contatore { margin: 0.4rem 0 0; flex: 0 0 auto; }
-.foglio .errore { margin: 0.35rem 0 0; flex: 0 0 auto; }
+.foglio textarea:focus,
+.foglio .messaggio:focus { outline: none; }
+/* Mentre si sceglie la durata il testo è fermo: cede spazio ai tasti */
+.foglio textarea:read-only { min-height: calc(2 * 1.75rem + 0.4rem); overflow-y: auto !important; }
+@media (max-height: 480px) {
+  .foglio .messaggio { min-height: calc(3 * 1.75rem + 0.4rem); }
+}
+.foglio .contatore { margin: 0.4rem 0 0; }
+.foglio .errore { margin: 0.35rem 0 0; }
 .foglio .errore:empty { display: none; }
-.foglio .azioni {
-  flex: 0 0 auto;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem 0.85rem;
-  margin-top: 0.7rem;
-}
-.foglio button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.55rem;
-  margin: 0;
-  padding: 0.4rem 1.05rem;
-  font-family: "Segoe Print", "Bradley Hand", "Snell Roundhand", cursive;
-  font-style: italic;
-  font-weight: 700;
-  font-size: 1.02rem;
-  line-height: 1.3;
-  letter-spacing: 0.015em;
-  color: #581b10;
-  background: linear-gradient(180deg, rgba(102, 46, 12, 0.16) 0%, rgba(138, 72, 22, 0.08) 100%);
-  border: 1.5px solid rgba(98, 42, 18, 0.56);
-  border-radius: 0.45rem;
-  box-shadow:
-    inset 0 2px 4px rgba(58, 24, 6, 0.28),
-    inset 0 -1px 0 rgba(255, 242, 196, 0.55),
-    0 1px 0 rgba(255, 244, 204, 0.72),
-    0 0 0 2px rgba(120, 66, 20, 0.08);
-  text-shadow: 0 1px 0 rgba(255, 242, 198, 0.78), 0 -0.5px 0 rgba(48, 20, 6, 0.28);
-  cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.14s ease, background 0.14s ease, border-color 0.14s ease;
-}
-.foglio button:not(.secondario)::before {
-  content: "";
-  width: 0.52rem;
-  height: 0.52rem;
-  border-radius: 50%;
-  flex: none;
-  background: radial-gradient(circle at 35% 30%, #b53f2d, #6e1f14);
-  box-shadow: inset 0 1px 1px rgba(255, 210, 190, 0.45), 0 1px 1px rgba(56, 20, 6, 0.38);
-}
-.foglio button:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(112, 48, 14, 0.23) 0%, rgba(146, 76, 24, 0.13) 100%);
-  border-color: rgba(98, 42, 18, 0.78);
-}
-.foglio button:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
-  box-shadow: inset 0 3px 6px rgba(48, 20, 6, 0.36), inset 0 -1px 0 rgba(255, 242, 196, 0.4);
-}
-.foglio button:focus-visible {
-  outline: 2px solid #5e2214;
-  outline-offset: 2px;
-}
-.foglio button:disabled {
-  opacity: 0.46;
-  cursor: not-allowed;
-}
-.foglio button.secondario {
-  color: #4c2e12;
-  background: linear-gradient(180deg, rgba(96, 56, 16, 0.1) 0%, rgba(132, 82, 28, 0.04) 100%);
-  border: 1.5px solid rgba(98, 60, 22, 0.42);
-  box-shadow:
-    inset 0 1.5px 3px rgba(58, 30, 8, 0.22),
-    inset 0 -1px 0 rgba(255, 242, 196, 0.5),
-    0 1px 0 rgba(255, 244, 204, 0.65);
-  text-shadow: 0 1px 0 rgba(255, 242, 198, 0.72), 0 -0.5px 0 rgba(48, 24, 8, 0.22);
-}
-.foglio button.secondario:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(102, 60, 18, 0.17) 0%, rgba(136, 86, 30, 0.09) 100%);
-  border-color: rgba(98, 60, 22, 0.66);
-}
-.foglio .nota { margin: 0.65rem 0 0; flex: 0 0 auto; }
-.foglio [hidden] { display: none !important; }
-/* Scelta della durata: tre pulsanti affiancati, nome sopra e data d'arrivo sotto. */
-.foglio .scelta-durata { flex: 0 0 auto; margin-top: 0.7rem; }
-.foglio .domanda-durata { margin: 0; font-style: italic; font-weight: 700; text-align: center; }
-.foglio .azioni.durate { flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin-top: 0.5rem; }
-.foglio .azioni.durate button {
-  flex: 1 1 0;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
-  padding: 0.45rem 0.4rem 0.4rem;
-}
-.foglio .azioni.durate button::before { position: absolute; top: 0.4rem; left: 0.4rem; }
-.foglio .arrivo-durata { font-size: 0.76rem; font-weight: 400; opacity: 0.78; white-space: nowrap; }
-.foglio .scelta-durata .modifica { margin-top: 0.6rem; }
-@media (max-width: 360px) {
-  .foglio .azioni.durate { flex-wrap: wrap; }
-  .foglio .azioni.durate button { flex-basis: 100%; }
-}
+.foglio .nota { margin: 0.75rem 0 0; }
+.foglio.lettura .data { margin: 0 0 0.4rem; }
+
+/* Stato del salvataggio e del lancio: al centro, o in basso sopra il mare */
 .stato-pergamena {
   position: absolute;
   left: 0;
   right: 0;
   top: 58%;
-  margin: 0;
-  text-align: center;
+  max-width: calc(100% - 2rem);
+  margin: 0 auto;
 }
 .stato-pergamena.in-basso { top: auto; bottom: max(2.5rem, env(safe-area-inset-bottom)); }
 
-/* Viaggio: quante bottiglie sono in mare adesso, piccolo, in basso a sinistra */
+/* --- Viaggio -------------------------------------------------------------------------------------- */
+
+/* Quante bottiglie sono in mare adesso, piccolo, in basso a sinistra */
 .contatore-mare {
   position: absolute;
   left: max(0.85rem, env(safe-area-inset-left));
   bottom: max(0.85rem, env(safe-area-inset-bottom));
   margin: 0;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: rgba(8, 24, 38, 0.3);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-  font-size: 0.78rem;
-  letter-spacing: 0.01em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   animation: comparsa 1.2s ease-out;
 }
 
-/* Viaggio: la data di arrivo, discreta, in alto sopra il mare */
+/* La data di arrivo, in alto sopra il mare; un eventuale avviso sta in basso, la bottiglia in mezzo */
 .data-arrivo {
   margin: 3.25rem 0 auto;
-  padding: 0.5rem 1.05rem;
-  border-radius: 999px;
-  background: rgba(8, 24, 38, 0.34);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #fff;
-  font-size: 0.95rem;
-  letter-spacing: 0.01em;
-  text-align: center;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  box-shadow: 0 6px 20px rgba(8, 22, 34, 0.22);
   animation: comparsa 1.2s ease-out;
 }
+.data-arrivo + .avviso-mondo { margin: 0 0 3rem; font-size: 1.15rem; }
 
-/* Spiaggia d'arrivo: cornice di lettura con foglio compatto, frecce sotto e scelte sulla spiaggia */
+/* --- Spiaggia d'arrivo ---------------------------------------------------------------------------- */
+
+/* Cornice di lettura con foglio compatto, frecce sotto e scelte sulla spiaggia */
 .lettura-cornice {
   position: absolute;
   top: calc(3.75rem + env(safe-area-inset-top));
@@ -492,82 +323,46 @@
   opacity: 0;
   transform: translateX(22px);
 }
-.foglio.lettura .data { margin: 0 0 0.4rem; flex: 0 0 auto; }
-.foglio .messaggio {
-  flex: 0 1 auto;
-  min-height: calc(5 * 1.75rem + 0.4rem);
-  margin: 0;
-  padding: 0.2rem 0.1rem;
-  border: none;
-  overflow-y: auto;
-  font-family: "Segoe Print", "Bradley Hand", "Snell Roundhand", cursive;
-  font-size: 1.1rem;
-  line-height: 1.75rem;
-  color: #2c1a08;
-  background-image: repeating-linear-gradient(transparent 0 calc(1.75rem - 1px), rgba(110, 62, 16, 0.24) calc(1.75rem - 1px) 1.75rem);
-  background-attachment: local;
-  background-position: 0 0.2rem;
-}
-.foglio .messaggio:focus { outline: none; }
 
 /* Frecce sinistra / destra sotto la pergamena per scorrere i messaggi */
 .nav-pergamene {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(12, 26, 38, 0.38);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: 0 6px 20px rgba(8, 22, 34, 0.24);
+  gap: 0.6rem;
+  padding-bottom: 0.4rem;
   pointer-events: auto;
-}
-.nav-pergamene[hidden] { display: none; }
-.freccia-pergamena {
-  width: 2.75rem;
-  height: 2.75rem;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: #fff;
-  background: rgba(255, 252, 245, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow: none;
-  transition: transform 0.14s ease, background 0.15s ease, opacity 0.15s ease;
 }
 .freccia-pergamena svg {
   width: 1.25rem;
   height: 1.25rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.freccia-pergamena:hover:not(:disabled) { background: rgba(255, 252, 245, 0.26); }
-.freccia-pergamena:active:not(:disabled) { transform: scale(0.92); }
-.freccia-pergamena:disabled { opacity: 0.3; cursor: default; }
-.indicatore-pergamene {
-  min-width: 2.8rem;
-  text-align: center;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.94);
-  letter-spacing: 0.03em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-}
+.indicatore-pergamene { min-width: 4.25rem; }
 
 /* Scelte sulla spiaggia dopo la chiusura della pergamena */
+/* Una riga sola e più in basso: sopra c'è la bottiglia */
+.scelte { margin-bottom: 0.25rem; }
+.scelte .cartiglio { font-size: 1.15rem; }
 .scelte-azioni {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem 0.65rem;
+  gap: 0.6rem 0.65rem;
 }
 .scelte-azioni button { margin: 0; }
+/* Telefoni bassi: le scelte si stringono verso il fondo per non coprire la bottiglia */
+@media (orientation: portrait) and (max-height: 700px) {
+  .scelte { margin-bottom: -0.5rem; }
+  .scelte .cartiglio { margin-bottom: 0.5rem; }
+  .scelte-azioni { row-gap: 0.4rem; }
+}
+/* In orizzontale la bottiglia è al centro: le scelte stanno in colonna, tutte a destra */
+@media (orientation: landscape) {
+  .scelte { margin-right: max(0px, 4vw - 2rem); }
+  .scelte-azioni { flex-direction: column; align-items: center; }
+}

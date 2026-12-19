@@ -31,16 +31,16 @@ export function monta(contenitore, contesto) {
   titolo.textContent = 'La bottiglia è in viaggio';
 
   const avviso = document.createElement('p');
-  avviso.className = 'avviso-mondo';
+  avviso.className = 'avviso-mondo cartiglio';
   avviso.setAttribute('role', 'alert');
   avviso.textContent = contesto.errore ?? '';
   avviso.hidden = !contesto.errore;
 
   const arrivo = document.createElement('p');
-  arrivo.className = 'data-arrivo';
+  arrivo.className = 'data-arrivo cartiglio';
   arrivo.textContent = contesto.arrivo ? testoArrivo(contesto.arrivo) : '';
 
-  contenitore.append(titolo, avviso, arrivo);
+  contenitore.append(titolo, arrivo, avviso);
 
   const flottiglia = creaFlottiglia(mondo);
   let montata = true;
@@ -48,7 +48,7 @@ export function monta(contenitore, contesto) {
     if (!montata || !mare) return;
     flottiglia.mostra(mare.posti);
     const contatore = document.createElement('p');
-    contatore.className = 'contatore-mare';
+    contatore.className = 'contatore-mare cartiglio piccolo';
     contatore.textContent = `Bottiglie in mare: ${mare.totale}`;
     contenitore.append(contatore);
   }, () => {});

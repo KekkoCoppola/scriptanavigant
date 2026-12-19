@@ -5,7 +5,11 @@
 const formato = new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeStyle: 'short' });
 
 /** "Arriverà a riva il …", uguale nella scena semplice e in quella 3D. */
-export const testoArrivo = (data) => `Arriverà a riva il ${formato.format(data)}.`;
+export const testoArrivo = (data) => {
+  // spazi che non vanno a capo: "26 luglio 2027" resta intero sul cartiglio
+  const quando = formato.format(data).replace(/^(\d+) (\S+) (\d+)/, '$1\u00a0$2\u00a0$3');
+  return `Arriverà a riva il ${quando}.`;
+};
 
 export function monta(contenitore, contesto) {
   const titolo = document.createElement('h1');

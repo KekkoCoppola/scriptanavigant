@@ -52,10 +52,13 @@ if (!parametri.has('semplice') && supportaMondo(window)) {
 /** Carica Three.js e le scene 3D, crea il mondo una volta sola. */
 async function preparaMondo() {
   const [
-    { creaMondo }, { creaAudio }, caricamento3d, errore3d, pergamena3d, lancio3d, viaggio3d, spiaggia3d,
+    { creaMondo }, { creaAudio }, { cartaCanvas }, { legnoCanvas },
+    caricamento3d, errore3d, pergamena3d, lancio3d, viaggio3d, spiaggia3d,
   ] = await Promise.all([
     import('./mondo/mondo.js'),
     import('./mondo/audio.js'),
+    import('./mondo/foglio.js'),
+    import('./mondo/legno.js'),
     import('./scene3d/caricamento.js'),
     import('./scene3d/errore.js'),
     import('./scene3d/pergamena.js'),
@@ -65,6 +68,7 @@ async function preparaMondo() {
   ]);
   const audio = creaAudio('audio/');
   const creato = creaMondo(document.getElementById('mondo'), { audio });
+  await Promise.all([impostaTrama('--trama-legno', legnoCanvas()), impostaTrama('--trama-carta', cartaCanvas())]);
   document.body.classList.add('con-mondo');
   SCENE = {
     ...SCENE,
@@ -79,10 +83,16 @@ async function preparaMondo() {
   return creato;
 }
 
+/** Mette un disegno in una variabile CSS di base.css. Se non riesce restano le sfumature. */
+async function impostaTrama(variabile, canvas) {
+  const immagine = await new Promise((risolvi) => canvas.toBlob(risolvi, 'image/jpeg', 0.88));
+  if (immagine) document.documentElement.style.setProperty(variabile, `url("${URL.createObjectURL(immagine)}")`);
+}
+
 function creaPulsanteAudio(audio) {
   const pulsante = document.createElement('button');
   pulsante.type = 'button';
-  pulsante.className = 'audio';
+  pulsante.className = 'audio tondo';
   pulsante.setAttribute('aria-label', 'Silenzia i suoni');
   const aggiorna = () => {
     const muto = audio.muto();
