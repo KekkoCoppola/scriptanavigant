@@ -1,22 +1,41 @@
-/* Stile minimo e provvisorio: verrà sostituito dalla grafica definitiva. */
+/* Stile comune a tutte le scene, semplici e 3D.
+   Una regola sola: ciò che si tocca è di legno (button), ciò che si legge è di pergamena (.cartiglio).
+   Le trame le disegna il codice quando c'è il mondo 3D (main.js); senza, restano colori e sfumature. */
 
-:root {
-  --sfondo: #f4efe3;
-  --testo: #1d2a33;
-  --accento: #1f5f7a;
-  --tenue: #5b6b74;
-  --errore: #9b1c1c;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
-  color: var(--testo);
-  background: var(--sfondo);
+@font-face {
+  font-family: "Marck Script";
+  src: url("../fonts/marck-script.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("../fonts/im-fell-english.woff2") format("woff2");
+  font-display: swap;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root { --sfondo: #0f1b22; --testo: #e8e2d4; --accento: #7cc3e0; --tenue: #9aabb4; --errore: #f19999; }
+:root {
+  --legno: #6b3f1d;
+  --legno-scuro: #4a2a12;
+  --legno-chiaro: #c8955a;
+  --inciso: #fff1cf;
+  --inchiostro: #2c1a08;
+  --carta: #e2be67;
+  --carta-chiara: #eed387;
+  --tenue: #5c3d1b;
+  --errore: #8b1a14;
+  --corsivo: "Marck Script", cursive;
+  --stampa: "IM Fell English", Georgia, serif;
+  --trama-legno: none;
+  --trama-carta: none;
+  font-family: var(--stampa);
+  font-synthesis: none;
+  line-height: 1.5;
+  color: var(--inchiostro);
+  background: var(--carta-chiara);
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; min-height: 100svh; }
 
 main {
@@ -26,67 +45,162 @@ main {
 }
 main:focus { outline: none; }
 
-h1 { font-size: 1.5rem; line-height: 1.2; margin: 0.5rem 0 1rem; }
+h1, h2 { font-family: var(--corsivo); font-weight: 400; line-height: 1.15; }
+h1 { font-size: 2.1rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.6rem; margin: 1.5rem 0 0.75rem; }
 p { margin: 0 0 1rem; }
 
-label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+/* --- Scrittura ------------------------------------------------------------------------------------ */
+
+label { display: block; font: 400 1.4rem/1.2 var(--corsivo); margin-bottom: 0.25rem; }
+textarea, .messaggio {
+  font: 400 1.35rem/1.75rem var(--corsivo); /* sopra 1rem: evita lo zoom automatico su iOS */
+  color: var(--inchiostro);
+}
 textarea {
   width: 100%;
   min-height: 12rem;
   padding: 0.75rem;
-  font: inherit;
-  font-size: 1rem; /* evita lo zoom automatico su iOS */
-  color: inherit;
-  background: transparent;
+  background: rgba(255, 244, 206, 0.45);
   border: 1px solid var(--tenue);
-  border-radius: 0.5rem;
+  border-radius: 0.35rem;
   resize: vertical;
 }
+.messaggio { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border-left: 3px solid var(--legno); }
+.contatore, .nota, .data { font: 400 1rem/1.35 var(--stampa); color: var(--tenue); }
+.errore { font: 400 1.1rem/1.35 var(--stampa); color: var(--errore); }
+
+/* --- Legno: tutto ciò che si tocca ---------------------------------------------------------------- */
 
 button {
-  display: inline-block;
+  --chiodo-x: 0.75rem;
+  --chiodo-y: 50%;
+  --chiodi:
+    radial-gradient(circle at var(--chiodo-x) var(--chiodo-y), #e8c890 0 1px, #2a1607 1.6px 2.8px, transparent 3.4px),
+    radial-gradient(circle at calc(100% - var(--chiodo-x)) var(--chiodo-y), #e8c890 0 1px, #2a1607 1.6px 2.8px, transparent 3.4px);
+  --tinta: linear-gradient(transparent, transparent);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   min-height: 2.75rem; /* area di tocco */
-  padding: 0.6rem 1.2rem;
+  padding: 0.4rem 1.6rem 0.5rem;
   margin: 0.25rem 0.5rem 0.25rem 0;
-  font: inherit;
-  font-weight: 600;
-  color: #fff;
-  background: var(--accento);
-  border: 0;
-  border-radius: 0.5rem;
+  font: 400 1.35rem/1.15 var(--corsivo);
+  color: var(--inciso);
+  text-shadow: 0 -1px 1px rgba(20, 8, 0, 0.8);
+  background:
+    var(--chiodi),
+    linear-gradient(rgba(255, 214, 160, 0.14), transparent 30%, transparent 65%, rgba(24, 10, 2, 0.28)),
+    var(--tinta),
+    var(--trama-legno) center / 16rem 8rem,
+    var(--legno);
+  border: 1px solid #2f1808;
+  border-radius: 0.4rem 0.55rem 0.35rem 0.6rem / 0.55rem 0.35rem 0.6rem 0.4rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 170, 0.35),
+    0 3px 0 var(--legno-scuro),
+    0 6px 14px rgba(20, 10, 2, 0.38);
   cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+button:hover:not(:disabled) { filter: brightness(1.08); }
+button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 220, 170, 0.35),
+    0 2px 0 var(--legno-scuro),
+    0 3px 8px rgba(20, 10, 2, 0.38);
 }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-button.secondario { color: var(--accento); background: transparent; border: 1px solid var(--accento); }
-:focus-visible { outline: 3px solid var(--accento); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--inchiostro); outline-offset: 2px; }
 
-.contatore, .nota, .data { font-size: 0.875rem; color: var(--tenue); }
-.errore { color: var(--errore); font-weight: 600; }
-.messaggio { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border-left: 3px solid var(--accento); }
-.demo { position: fixed; top: 0; right: 0; padding: 0.1rem 0.5rem; font-size: 0.75rem; color: #fff; background: #b45309; z-index: 1; }
+/* Tasto secondario: un'asse più piccola e chiara */
+button.secondario {
+  --tinta: linear-gradient(rgba(223, 171, 106, 0.8), rgba(223, 171, 106, 0.8));
+  padding: 0.35rem 1.45rem 0.45rem;
+  font-size: 1.2rem;
+  color: var(--inchiostro);
+  text-shadow: 0 1px 0 rgba(255, 232, 190, 0.3);
+  background-color: var(--legno-chiaro);
+  border-color: #5f3814;
+}
 
-/* Segnaposto del viaggio: il "mare" e la bottiglia che si sposta. */
-.mare { position: relative; height: 4rem; margin: 1.5rem 0; border-bottom: 2px dashed var(--accento); }
+/* Tondo di legno: audio e frecce tra i messaggi */
+button.tondo {
+  --chiodi: linear-gradient(transparent, transparent);
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+}
+
+/* --- Pergamena: tutto ciò che si legge ------------------------------------------------------------ */
+
+.cartiglio {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0.4rem 1.4rem 0.5rem;
+  font: 400 1.35rem/1.3 var(--corsivo);
+  color: var(--inchiostro);
+  text-align: center;
+  text-wrap: balance;
+  /* le due estremità arrotolate, poi la carta */
+  background:
+    linear-gradient(90deg,
+      rgba(92, 52, 14, 0.6), rgba(255, 238, 186, 0.6) 5px, rgba(92, 52, 14, 0.42) 10px, transparent 15px,
+      transparent calc(100% - 15px), rgba(92, 52, 14, 0.42) calc(100% - 10px), rgba(255, 238, 186, 0.6) calc(100% - 5px), rgba(92, 52, 14, 0.6)),
+    var(--trama-carta) center / 24rem auto,
+    linear-gradient(var(--carta-chiara), var(--carta));
+  border: 1px solid rgba(92, 52, 14, 0.55);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgba(24, 14, 4, 0.34);
+}
+.cartiglio.piccolo { padding: 0.2rem 1.15rem 0.25rem; font: 400 1rem/1.3 var(--stampa); }
+/* Vuoto non si vede, ma resta nella pagina: è la zona che gli screen reader ascoltano */
+.cartiglio:empty { padding: 0; background: none; border: 0; box-shadow: none; }
+
+/* --- Scelta della durata -------------------------------------------------------------------------- */
+
+.azioni { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem 0.85rem; margin-top: 0.7rem; }
+.azioni button { margin: 0; }
+.scelta-durata { margin-top: 0.7rem; }
+.domanda-durata { margin: 0; font: 400 1.4rem/1.2 var(--corsivo); text-align: center; }
+.azioni.durate { flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin-top: 0.5rem; }
+.azioni.durate button {
+  --chiodo-x: 0.5rem;
+  --chiodo-y: 0.5rem;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.45rem 0.3rem 0.5rem;
+}
+.arrivo-durata { font: 400 0.95rem/1.2 var(--stampa); white-space: nowrap; }
+.scelta-durata .modifica { margin-top: 0.75rem; }
+@media (max-width: 340px) {
+  .azioni.durate { flex-wrap: wrap; }
+  .azioni.durate button { flex-basis: 100%; }
+}
+
+/* --- Solo scene semplici -------------------------------------------------------------------------- */
+
+.mare { position: relative; height: 4rem; margin: 1.5rem 0; border-bottom: 2px dashed var(--legno); }
 .bottiglia { position: absolute; bottom: 0.25rem; left: 0; font-size: 2rem; transform: translateX(-50%); transition: left 1s linear; }
-
-/* Segnaposto del lancio: un passaggio alla volta. */
-.passaggio { font-size: 1.25rem; animation: comparsa 0.4s ease-out; }
-@keyframes comparsa { from { opacity: 0; transform: translateY(0.5rem); } }
-
+.passaggio { font: 400 1.5rem/1.3 var(--corsivo); animation: comparsa 0.4s ease-out; }
+form + .nota, #messaggio-arrivato { margin-top: 1rem; }
 ol.precedenti { padding-left: 1.25rem; }
 ol.precedenti li { margin-bottom: 1rem; }
+
+.demo { position: fixed; top: 0; right: 0; padding: 0.1rem 0.5rem; font: 0.75rem/1.5 system-ui, sans-serif; color: #fff; background: #b45309; z-index: 1; }
+
+@keyframes comparsa { from { opacity: 0; transform: translateY(0.5rem); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-/* Pergamena semplice: scelta della durata del viaggio (la 3D ha i suoi stili in mondo.css). */
-[hidden] { display: none !important; }
-form:not(.foglio) .azioni { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
-form:not(.foglio) .scelta-durata { margin-top: 0.8rem; }
-form:not(.foglio) .domanda-durata { margin: 0 0 0.4rem; font-weight: 600; }
-form:not(.foglio) .azioni.durate { flex-wrap: nowrap; margin-top: 0; }
-form:not(.foglio) .azioni.durate button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-form:not(.foglio) .arrivo-durata { font-size: 0.8em; opacity: 0.8; white-space: nowrap; }
-form:not(.foglio) .scelta-durata .modifica { margin-top: 0.6rem; }
-@media (max-width: 360px) { form:not(.foglio) .azioni.durate { flex-wrap: wrap; } }

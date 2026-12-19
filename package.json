@@ -11,9 +11,10 @@
   "scripts": {
     "impacchetta": "node strumenti/impacchetta-firebase.mjs",
     "impacchetta:three": "node strumenti/impacchetta-three.mjs",
-    "test": "npm run test:stato && npm run test:mondo && npm run test:regole",
+    "test": "npm run test:stato && npm run test:mondo && npm run test:stile && npm run test:regole",
     "test:stato": "node --test test/stato.test.mjs",
     "test:mondo": "node --test test/mondo.test.mjs",
+    "test:stile": "node --test test/stile.test.mjs",
     "test:regole": "firebase emulators:exec --only firestore --project demo-scriptanavigant \"node --test --test-concurrency=1 test/regole.test.mjs test/strumenti.test.mjs\"",
     "emulatore": "firebase emulators:start --only firestore --project demo-scriptanavigant"
   },
