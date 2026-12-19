@@ -59,7 +59,10 @@ in mare in quel momento (fino a 19, ognuna sempre nello stesso posto) e il conta
 
 ```
 docs/                  sito pubblicato
-  index.html, css/base.css, css/mondo.css
+  index.html
+  css/base.css         aspetto comune: font, colori, tasti di legno, cartigli di pergamena
+  css/mondo.css        scene 3D: solo posizioni e parti 3D
+  fonts/               Marck Script e IM Fell English (.woff2) con le licenze OFL
   js/main.js           avvio, stato, bozza, errori; sceglie scene 3D o semplici
   js/stato.js          calcolo pergamena / viaggio / spiaggia (funzioni pure)
   js/dati.js           unico modulo che parla con Firestore
@@ -72,7 +75,7 @@ docs/                  sito pubblicato
   vendor/firebase.js   SDK Firebase (app + firestore/lite) impacchettato
   vendor/three.js      parti di Three.js usate dal mondo, impacchettate
 firestore.rules        regole di sicurezza
-test/                  test dello stato, del mondo (logica pura) e delle regole
+test/                  test dello stato, del mondo (logica pura), dello stile e delle regole
 strumenti/             genera-codici, collega-mare, backup, impacchetta-firebase, impacchetta-three
 ```
 
@@ -82,7 +85,7 @@ Servono Node 24.12 o successivo e, per l'emulatore, Java 21 o successivo (`JAVA_
 
 ```
 npm ci
-npm test                 # test dello stato, del mondo e delle regole sull'emulatore
+npm test                 # test dello stato, del mondo, dello stile e delle regole sull'emulatore
 npm run emulatore        # emulatore Firestore su 127.0.0.1:8080 (progetto demo-scriptanavigant)
 python -m http.server 8000 --bind 127.0.0.1 -d docs
 ```
@@ -110,6 +113,14 @@ Il sito ha due serie di scene con lo stesso contratto: ognuna esporta
   `errore`, `bozza`; le scene 3D ricevono anche `mondo`.
 - `azioni`: `lancia(testo)`, `apriMessaggio()`, `nuovoMessaggio()`, `avanti()`, `salvaBozza(testo)`.
 
+**Stile.** Una regola sola, uguale in tutte le scene: ciò che si tocca è di legno (`button`,
+`button.secondario`, `button.tondo`), ciò che si legge è di pergamena (`.cartiglio`,
+`.cartiglio.piccolo` e il foglio). L'aspetto sta tutto in `css/base.css`; `css/mondo.css` non
+ridisegna i tasti. Titoli, tasti e messaggi sono in corsivo (Marck Script), note e date in
+IM Fell English. Le trame del legno e della carta le disegna il codice (`js/mondo/legno.js`,
+`js/mondo/foglio.js`); nelle scene semplici restano colori e sfumature. `test/stile.test.mjs`
+controlla contrasti (almeno 4,5:1), font e classi.
+
 **Mondo 3D** (`js/mondo/`, `js/scene3d/`). Un solo canvas fisso dietro l'interfaccia, creato una
 volta e riusato da tutte le scene: spiaggia di partenza, spiaggia d'arrivo (specchiata, al
 tramonto), mare aperto. La bottiglia si raccoglie, la pergamena si sfila e si srotola nel foglio
@@ -123,7 +134,7 @@ volo, galleggiamento, gesti) è in moduli senza Three.js, coperti da `test/mondo
 attivo nel telefono, oppure aggiungendo `?semplice` al link. In quel caso Three.js e l'audio non
 vengono nemmeno scaricati.
 
-**Prestazioni.** Primo caricamento circa 230 KB compressi (Three.js 134 KB, Firebase 38 KB);
+**Prestazioni.** Primo caricamento circa 300 KB compressi (Three.js 134 KB, font 73 KB, Firebase 38 KB);
 l'audio (circa 120 KB) si scarica dopo il primo tocco. Densità dei pixel al massimo 2 (1,5 se il
 telefono rallenta), 60 fotogrammi al secondo nelle interazioni e 30 nel viaggio; a scheda
 nascosta o telefono bloccato non si disegna e l'audio è sospeso.
@@ -133,8 +144,8 @@ i nomi elencati in `USATI` dentro `strumenti/impacchetta-three.mjs` (aggiungere 
 di usarlo) e il risultato si committa.
 
 Vincoli da mantenere: testi inseriti solo con `textContent` (mai `innerHTML`), nessuna risorsa
-esterna (font, immagini e suoni vanno copiati dentro `docs/`, con la licenza in
-`docs/audio/CREDITI.txt`), rispetto di `prefers-reduced-motion`.
+esterna (font, immagini e suoni vanno copiati dentro `docs/`, con la licenza: suoni in
+`docs/audio/CREDITI.txt`, font in `docs/fonts/OFL-*.txt`), rispetto di `prefers-reduced-motion`.
 
 ## Script (in `strumenti/`)
 
