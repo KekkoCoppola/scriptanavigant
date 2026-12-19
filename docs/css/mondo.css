@@ -357,9 +357,9 @@
 .scelte-azioni button { margin: 0; }
 /* Telefoni bassi: le scelte si stringono verso il fondo per non coprire la bottiglia */
 @media (orientation: portrait) and (max-height: 700px) {
-  .scelte { margin-bottom: -0.5rem; }
-  .scelte .cartiglio { margin-bottom: 0.5rem; }
-  .scelte-azioni { row-gap: 0.4rem; }
+  .scelte { margin-bottom: -0.8rem; }
+  .scelte .cartiglio { margin-bottom: 0.35rem; padding-block: 0.25rem 0.35rem; }
+  .scelte-azioni { row-gap: 0.35rem; }
 }
 /* In orizzontale la bottiglia è al centro: le scelte stanno in colonna, tutte a destra */
 @media (orientation: landscape) {
